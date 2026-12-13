@@ -1,0 +1,242 @@
+{
+const KEY = "lc-practice-v1";
+const P = window.PROBLEMS.map((a, i) => ({ i, num: a[0], name: a[1], slug: a[2], topic: a[3], diff: a[4], desc: a[5], hint: a[6], premium: window.PREMIUM.includes(a[0]) }));
+const byNum = Object.fromEntries(P.map(p => [p.num, p]));
+const TOPICS = [...new Set(P.map(p => p.topic))];
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+// ---------- dates (local, never UTC) ----------
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const now = new Date();
+const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const todayS = iso(today);
+const dow = today.getDay();                 // 0 Sunday ... 6 Saturday
+const weekStart = addDays(today, -dow);
+const weekS = iso(weekStart);
+const isWeekend = dow >= 5;
+
+// ---------- storage ----------
+const seed = () => ({
+  attempts: [
+    { num: 217, date: "2026-11-22", logic: 1, syntax: 4, notes: "Wrote 'is' instead of 'in', and true/false in lowercase.", redo: false },
+    { num: 242, date: "2026-11-22", logic: 1, syntax: 4, notes: "Logic easy, syntax was the hard part.", redo: false },
+    { num: 1,   date: "2026-11-23", logic: 2, syntax: 4, notes: "Solved alone with a dict, two passes. Syntax hard.", redo: false }
+  ],
+  weeks: {},      // weekStart -> {start: date it was made, list: [nums]}
+  weekends: {}    // weekStart -> [nums]
+});
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch (e) { S = seed(); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const firstAttempt = num => S.attempts.find(a => a.num === num && !a.redo);
+const isDone = num => !!firstAttempt(num);
+const redoneOn = (num, fromS) => S.attempts.some(a => a.num === num && a.redo && a.date >= fromS);
+
+// ---------- plan ----------
+function studyDaysLeft(fromDow) { let n = 0; for (let d = fromDow; d <= 4; d++) n++; return n; }
+function ensureWeek() {
+  if (S.weeks[weekS]) return S.weeks[weekS];
+  const startDow = isWeekend ? 0 : dow;            // if first opened on a weekend, plan the full coming week
+  const size = 2 * (isWeekend ? 5 : studyDaysLeft(dow));
+  const list = P.filter(p => !isDone(p.num)).slice(0, size).map(p => p.num);
+  S.weeks[weekS] = { startDow, list };
+  save();
+  return S.weeks[weekS];
+}
+const W = ensureWeek();
+function plannedDay(idx) { return Math.min(4, W.startDow + Math.floor(idx / 2)); }
+
+function todayList() {
+  if (isWeekend) return [];
+  const doneCount = W.list.filter(isDone).length;
+  const required = 2 * (dow - W.startDow + 1);
+  const left = Math.max(0, Math.min(2, required - doneCount));
+  const doneToday = S.attempts.filter(a => !a.redo && a.date === todayS && W.list.includes(a.num)).map(a => a.num);
+  const todo = W.list.filter(n => !isDone(n)).slice(0, left);
+  return { todo, doneToday };
+}
+
+function weekendList() {
+  if (S.weekends[weekS]) return S.weekends[weekS];
+  const hard = S.attempts
+    .filter(a => !a.redo && a.date >= weekS && Math.max(a.logic, a.syntax) >= 4)
+    .sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax));
+  const list = [...new Set(hard.map(a => a.num))].slice(0, 2);
+  if (isWeekend) { S.weekends[weekS] = list; save(); }
+  return list;
+}
+
+// ---------- render helpers ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const url = p => `https://leetcode.com/problems/${p.slug}/`;
+const $ = id => document.getElementById(id);
+
+function card(p, kind) {
+  const done = kind === "redo" ? redoneOn(p.num, weekS) : isDone(p.num);
+  return `<article class="card ${done ? "done" : ""}">
+    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : ""}</div>
+    <h3><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a></h3>
+    <p>${esc(p.desc)}</p>
+    ${p.premium ? '<p class="small">This one needs LeetCode Premium. Solve it free at <a href="https://neetcode.io/practice" target="_blank" rel="noopener">neetcode.io/practice</a> (search the name).</p>' : ""}
+    <details><summary>Show hint</summary><p>${esc(p.hint)}</p></details>
+    <div class="row">
+      <a class="btn" href="${url(p)}" target="_blank" rel="noopener">Solve on LeetCode</a>
+      ${done ? '<span class="small">Done ✓</span>' : `<button class="ghost" data-rate="${p.num}" data-kind="${kind}">I finished it</button>`}
+    </div>
+  </article>`;
+}
+
+function render() {
+  const doneN = P.filter(p => isDone(p.num)).length;
+  $("dateline").textContent = `${DAYS[dow]}, ${today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
+  $("progbar").style.width = (doneN / 150 * 100) + "%";
+  $("progtext").textContent = `${doneN} of 150 problems done`;
+
+  // Today
+  if (!isWeekend) {
+    const { todo, doneToday } = todayList();
+    $("todayTitle").textContent = "Today";
+    if (todo.length === 0) {
+      const ahead = W.list.filter(isDone).length - 2 * (dow - W.startDow + 1);
+      $("todayLead").textContent = "";
+      $("todayList").innerHTML = `<div class="donebig"><strong>Done for today.</strong>${ahead > 0 ? `You are ${ahead} ahead this week. ` : ""}${W.list.every(isDone) ? "You finished the whole week. " : ""}See you tomorrow.</div>`;
+      document.title = "Done for today - LeetCode practice";
+    } else {
+      $("todayLead").textContent = `${todo.length} problem${todo.length > 1 ? "s" : ""} left for today. Open it on LeetCode, solve it, then come back and tap "I finished it".`;
+      $("todayList").innerHTML = todo.map(n => card(byNum[n], "new")).join("");
+      document.title = `${todo.length} left today - LeetCode practice`;
+    }
+  } else {
+    const wl = weekendList();
+    const left = wl.filter(n => !redoneOn(n, weekS));
+    $("todayTitle").textContent = "Weekend";
+    if (left.length === 0) {
+      $("todayLead").textContent = "";
+      $("todayList").innerHTML = `<div class="donebig"><strong>Free weekend.</strong>${wl.length ? "You did your redos. " : "Nothing was rated 4 or 5 this week, so no redos. "}Rest, and see you Sunday.</div>`;
+      document.title = "Free weekend - LeetCode practice";
+    } else {
+      $("todayLead").textContent = "Optional: redo these from zero, any time on Friday or Saturday. They were the hardest ones this week.";
+      $("todayList").innerHTML = wl.map(n => card(byNum[n], "redo")).join("");
+      document.title = `${left.length} redo left - LeetCode practice`;
+    }
+  }
+
+  // Week
+  $("weekList").innerHTML = W.list.map((n, i) => {
+    const p = byNum[n], d = isDone(n);
+    return `<li class="${d ? "done" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span><a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></li>`;
+  }).join("");
+  const wl = isWeekend ? weekendList() : weekendList();
+  $("weekendBox").innerHTML = `<div class="weekend"><h3>Weekend (Friday or Saturday)</h3><p class="small" style="margin:0">${
+    wl.length ? `Up to 2 optional redos of problems you rated 4 or 5: ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Only problems you rate 4 or 5 come back here, at most 2."}</p></div>`;
+
+  renderStats();
+  renderAll();
+}
+
+function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
+function bars(label, rows) {
+  return rows.map(r => `<div class="brow"><div>${esc(r.label)}<div class="small">${r.n} done</div></div><div class="bars">
+    <div class="b l" style="width:${r.l / 5 * 100}%" title="Logic ${r.l.toFixed(1)}"></div>
+    <div class="b s" style="width:${r.s / 5 * 100}%" title="Syntax ${r.s.toFixed(1)}"></div></div></div>`).join("");
+}
+const STOP = new Set("the a an and or to of in on is was it i my for with that this but not be at as by from had have do did too very so if then just how what when".split(" "));
+function renderStats() {
+  const A = S.attempts;
+  if (!A.length) { $("stats").innerHTML = '<p class="empty">Finish a problem and rate it to see your stats.</p>'; return; }
+  const L = avg(A.map(a => a.logic)), Sy = avg(A.map(a => a.syntax));
+  const group = key => {
+    const m = {};
+    A.forEach(a => { const k = key(byNum[a.num]); (m[k] = m[k] || []).push(a); });
+    return Object.entries(m).map(([k, v]) => ({ label: k, n: v.length, l: avg(v.map(a => a.logic)), s: avg(v.map(a => a.syntax)) }));
+  };
+  const topics = group(p => p.topic).sort((a, b) => (b.l + b.s) - (a.l + a.s));
+  const diffs = group(p => p.diff).sort((a, b) => ["Easy","Medium","Hard"].indexOf(a.label) - ["Easy","Medium","Hard"].indexOf(b.label));
+  const hardest = [...A].sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax)).slice(0, 5);
+  const words = {};
+  A.forEach(a => (a.notes || "").toLowerCase().match(/[a-z']{3,}/g)?.forEach(w => { if (!STOP.has(w)) words[w] = (words[w] || 0) + 1; }));
+  const topWords = Object.entries(words).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const main = Math.abs(L - Sy) < 0.3 ? "Logic and syntax are about the same for you." : (Sy > L ? "Syntax is harder for you than logic. Practise Python basics." : "Logic is harder for you than syntax. Spend more time on the idea before coding.");
+  $("stats").innerHTML = `
+    <div class="big">
+      <div class="accent"><b>${L.toFixed(1)}</b>avg logic (1-5)</div>
+      <div><b style="color:var(--med)">${Sy.toFixed(1)}</b>avg syntax (1-5)</div>
+      <div><b>${topics[0].label === undefined ? "-" : esc(topics[0].label)}</b>hardest topic so far</div>
+    </div>
+    <p><strong>${main}</strong></p>
+    <p class="key">Bars show average rating, longer = harder<i style="background:var(--blue)"></i>Logic<i style="background:var(--med)"></i>Syntax</p>
+    <div class="grid">
+      <div><h3>By topic</h3>${bars("", topics)}</div>
+      <div><h3>By kind of problem</h3>${bars("", diffs)}
+        <h3 style="margin-top:22px">Hardest problems</h3>
+        <ol class="hardlist">${hardest.map(a => `<li><a href="${url(byNum[a.num])}" target="_blank" rel="noopener">${esc(byNum[a.num].name)}</a> <span class="small">logic ${a.logic}, syntax ${a.syntax}${a.redo ? ", redo" : ""}</span></li>`).join("")}</ol>
+      </div>
+      <div><h3>Words in your notes</h3>${topWords.length ? `<div class="chips">${topWords.map(([w, c]) => `<span class="chip">${esc(w)} ×${c}</span>`).join("")}</div>` : '<p class="empty">Write notes when you rate a problem to see them here.</p>'}
+        <h3 style="margin-top:22px">Latest notes</h3>
+        ${A.filter(a => a.notes).slice(-5).reverse().map(a => `<p class="small"><strong>${esc(byNum[a.num].name)}:</strong> ${esc(a.notes)}</p>`).join("") || '<p class="empty">No notes yet.</p>'}
+      </div>
+    </div>`;
+}
+
+function renderAll() {
+  $("all").innerHTML = TOPICS.map(t => {
+    const ps = P.filter(p => p.topic === t), d = ps.filter(p => isDone(p.num)).length;
+    const open = d > 0 && d < ps.length || (d === 0 && TOPICS.slice(0, TOPICS.indexOf(t)).every(x => P.filter(p => p.topic === x).every(p => isDone(p.num))));
+    return `<details class="topic"${open ? " open" : ""}><summary><h3>${esc(t)} <span>${d} / ${ps.length}</span></h3></summary><ul class="plist">${ps.map(p => {
+      const a = firstAttempt(p.num);
+      return `<li class="${a ? "done" : ""}"><span class="ck">${a ? "✓" : ""}</span>
+        <span><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></span>
+        <span class="meta">${a ? `logic ${a.logic} · syntax ${a.syntax}` : `<button class="ghost" data-rate="${p.num}" data-kind="new">Done</button>`}</span></li>`;
+    }).join("")}</ul></details>`;
+  }).join("");
+}
+
+// ---------- rating dialog ----------
+const dlg = $("rate");
+let cur = null;
+function scale(el, name) {
+  el.innerHTML = [1,2,3,4,5].map(v => `<button type="button" data-v="${v}" aria-pressed="false" aria-label="${name} ${v}">${v}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; cur[name] = +b.dataset.v; [...el.children].forEach(c => c.setAttribute("aria-pressed", c === b)); };
+}
+function openRate(num, kind) {
+  const p = byNum[num];
+  cur = { num, kind, logic: 0, syntax: 0 };
+  $("rateTitle").textContent = p.name;
+  $("rateSub").textContent = "1 = very easy, 5 = very hard";
+  scale($("logicScale"), "logic"); scale($("syntaxScale"), "syntax");
+  $("notes").value = "";
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rate]");
+  if (b) openRate(+b.dataset.rate, b.dataset.kind);
+});
+$("rateCancel").onclick = () => dlg.close();
+$("rateForm").onsubmit = e => {
+  if (!cur.logic || !cur.syntax) { e.preventDefault(); $("rateSub").textContent = "Please pick a number for both logic and syntax."; return; }
+  S.attempts.push({ num: cur.num, date: todayS, logic: cur.logic, syntax: cur.syntax, notes: $("notes").value.trim(), redo: cur.kind === "redo" || isDone(cur.num) });
+  save(); render();
+};
+
+// ---------- backup ----------
+$("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = `leetcode-backup-${todayS}.json`; a.click();
+  $("backupMsg").textContent = "Backup downloaded.";
+};
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.attempts)) throw 0;
+    S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {} };
+    save(); location.reload();
+  } catch (err) { $("backupMsg").textContent = "That file is not a backup from this site."; }
+};
+
+render();
+}

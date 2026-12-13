@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeetCode practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>LeetCode practice</h1>
+      <p class="sub" id="dateline"></p>
+    </div>
+    <nav class="links">
+      <a href="https://github.com/shakednagar1/leetcode-solutions" target="_blank" rel="noopener">My solutions on GitHub</a>
+      <a href="https://github.com/shakednagar1/leetcode-practice" target="_blank" rel="noopener">This site's code</a>
+    </nav>
+  </div>
+  <div class="wrap prog">
+    <div class="bar"><span id="progbar"></span></div>
+    <p id="progtext"></p>
+  </div>
+</header>
+
+<main>
+  <section class="band today">
+    <div class="wrap">
+      <h2 id="todayTitle">Today</h2>
+      <p class="lead" id="todayLead"></p>
+      <div id="todayList" class="cards"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>This week</h2>
+      <p class="lead">Sunday to Thursday, 2 a day. Doing one early counts, so you won't need to do it on its day.</p>
+      <ol id="weekList" class="week"></ol>
+      <div id="weekendBox"></div>
+    </div>
+  </section>
+
+  <section class="band stats">
+    <div class="wrap">
+      <h2>What is hard for you</h2>
+      <div id="stats"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>All 150 problems</h2>
+      <div id="all"></div>
+    </div>
+  </section>
+
+  <section class="band foot">
+    <div class="wrap">
+      <h2>Backup</h2>
+      <p class="lead">Your progress is saved in this browser. Download a backup now and then, so you never lose it.</p>
+      <div class="row">
+        <button id="exportBtn">Download backup</button>
+        <label class="btn ghost" for="importFile">Load a backup</label>
+        <input type="file" id="importFile" accept="application/json" hidden>
+      </div>
+      <p class="small" id="backupMsg"></p>
+    </div>
+  </section>
+</main>
+
+<dialog id="rate">
+  <form method="dialog" id="rateForm">
+    <h3 id="rateTitle"></h3>
+    <p class="small" id="rateSub"></p>
+    <fieldset><legend>How hard was the logic?</legend><div class="scale" id="logicScale"></div></fieldset>
+    <fieldset><legend>How hard was the syntax (Python)?</legend><div class="scale" id="syntaxScale"></div></fieldset>
+    <label for="notes">Anything extra? What was hard, what to remember</label>
+    <textarea id="notes" rows="3" placeholder="e.g. forgot True with a capital T"></textarea>
+    <div class="row end">
+      <button type="button" class="ghost" id="rateCancel">Cancel</button>
+      <button type="submit" id="rateSave">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="problems.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
