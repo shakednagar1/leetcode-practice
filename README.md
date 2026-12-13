@@ -17,3 +17,7 @@ My accepted LeetCode solutions are pushed automatically by LeetHub to
 
 ## Tech
 Plain HTML, CSS and JavaScript, with no build step. Hosted on GitHub Pages. Problem descriptions and hints are my own short summaries; the full problems are on LeetCode.
+
+## Open it when the computer starts (Windows)
+Double-click `add-to-startup.bat` once. It copies `LeetCode practice.url` into the Windows Startup folder.
+To stop it, delete the shortcut from `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
