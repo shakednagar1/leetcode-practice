@@ -20,9 +20,9 @@ const isWeekend = dow >= 5;
 // ---------- storage ----------
 const seed = () => ({
   attempts: [
-    { num: 217, date: "2026-11-22", logic: 1, syntax: 4, notes: "Wrote 'is' instead of 'in', and true/false in lowercase.", redo: false },
-    { num: 242, date: "2026-11-22", logic: 1, syntax: 4, notes: "Logic easy, syntax was the hard part.", redo: false },
-    { num: 1,   date: "2026-11-23", logic: 2, syntax: 4, notes: "Solved alone with a dict, two passes. Syntax hard.", redo: false }
+    { num: 217, date: "2026-11-22", logic: 1, syntax: 4, notes: "", redo: false },
+    { num: 242, date: "2026-11-22", logic: 1, syntax: 4, notes: "", redo: false },
+    { num: 1,   date: "2026-11-23", logic: 2, syntax: 4, notes: "", redo: false }
   ],
   weeks: {},      // weekStart -> {start: date it was made, list: [nums]}
   weekends: {}    // weekStart -> [nums]
