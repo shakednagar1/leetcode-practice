@@ -21,3 +21,7 @@ Plain HTML, CSS and JavaScript, with no build step. Hosted on GitHub Pages. Prob
 ## Open it when the computer starts (Windows)
 Double-click `add-to-startup.bat` once. It copies `LeetCode practice.url` into the Windows Startup folder.
 To stop it, delete the shortcut from `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
+
+## Daily reminders (Windows)
+Double-click `add-reminders.bat` once. The site opens at 10:00 and 18:00, Sunday to Thursday, while the computer is on.
+To stop them, double-click `remove-reminders.bat`.
