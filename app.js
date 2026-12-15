@@ -112,7 +112,7 @@ function render() {
   } else {
     const wl = weekendList();
     const left = wl.filter(n => !redoneOn(n, weekS));
-    $("todayTitle").textContent = "Weekend";
+    $("todayTitle").textContent = "Redo day";
     if (left.length === 0) {
       $("todayLead").textContent = "";
       $("todayList").innerHTML = `<div class="donebig"><strong>Free weekend.</strong>${wl.length ? "You did your redos. " : "Nothing was rated 4 or 5 this week, so no redos. "}Rest, and see you Sunday.</div>`;
@@ -130,7 +130,7 @@ function render() {
     return `<li class="${d ? "done" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span><a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></li>`;
   }).join("");
   const wl = isWeekend ? weekendList() : weekendList();
-  $("weekendBox").innerHTML = `<div class="weekend"><h3>Weekend (Friday or Saturday)</h3><p class="small" style="margin:0">${
+  $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3><p class="small" style="margin:0">${
     wl.length ? `Up to 2 optional redos of problems you rated 4 or 5: ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Only problems you rate 4 or 5 come back here, at most 2."}</p></div>`;
 
   renderStats();
