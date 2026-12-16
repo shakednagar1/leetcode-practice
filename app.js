@@ -64,7 +64,7 @@ function weekendList() {
   const hard = S.attempts
     .filter(a => !a.redo && a.date >= weekS && Math.max(a.logic, a.syntax) >= 4)
     .sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax));
-  const list = [...new Set(hard.map(a => a.num))].slice(0, 2);
+  const list = [...new Set(hard.map(a => a.num))].slice(0, 4);
   if (isWeekend) { S.weekends[weekS] = list; save(); }
   return list;
 }
@@ -131,7 +131,7 @@ function render() {
   }).join("");
   const wl = isWeekend ? weekendList() : weekendList();
   $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3><p class="small" style="margin:0">${
-    wl.length ? `Up to 2 optional redos of problems you rated 4 or 5: ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Only problems you rate 4 or 5 come back here, at most 2."}</p></div>`;
+    wl.length ? `Up to 4 optional redos of problems you rated 4 or 5: ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Only problems you rate 4 or 5 come back here, at most 4."}</p></div>`;
 
   renderStats();
   renderAll();
