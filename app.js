@@ -60,12 +60,17 @@ function todayList() {
 }
 
 function weekendList() {
-  if (S.weekends[weekS]) return S.weekends[weekS];
-  const hard = S.attempts
-    .filter(a => !a.redo && a.date >= weekS && Math.max(a.logic, a.syntax) >= 4)
-    .sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax));
-  const list = [...new Set(hard.map(a => a.num))].slice(0, 4);
-  if (isWeekend) { S.weekends[weekS] = list; save(); }
+  // v2: a problem comes back while its LATEST rating (first try or a redo) is 4 or 5.
+  S.weekends2 = S.weekends2 || {};
+  if (S.weekends2[weekS]) return S.weekends2[weekS];
+  const friS = iso(addDays(weekStart, 5));
+  const latest = {};
+  S.attempts.forEach(a => { if (a.date < friS) latest[a.num] = a; });   // later entries win
+  const hard = Object.values(latest)
+    .filter(a => Math.max(a.logic, a.syntax) >= 4)
+    .sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax) || (a.date < b.date ? -1 : 1));
+  const list = hard.map(a => a.num).slice(0, 4);
+  if (isWeekend) { S.weekends2[weekS] = list; save(); }
   return list;
 }
 
@@ -131,7 +136,7 @@ function render() {
   }).join("");
   const wl = isWeekend ? weekendList() : weekendList();
   $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3><p class="small" style="margin:0">${
-    wl.length ? `Up to 4 optional redos of problems you rated 4 or 5: ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Only problems you rate 4 or 5 come back here, at most 4."}</p></div>`;
+    wl.length ? `Up to 4 optional redos of problems still rated 4 or 5 (a redo that was still hard comes back again): ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Problems you rate 4 or 5 come back here, at most 4. If a redo is still hard, it comes back again."}</p></div>`;
 
   renderStats();
   renderAll();
@@ -233,7 +238,7 @@ $("importFile").onchange = async e => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.attempts)) throw 0;
-    S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {} };
+    S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {}, weekends2: d.weekends2 || {} };
     save(); location.reload();
   } catch (err) { $("backupMsg").textContent = "That file is not a backup from this site."; }
 };
