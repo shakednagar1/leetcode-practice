@@ -74,15 +74,41 @@ function weekendList() {
   return list;
 }
 
+// latest attempt per problem (optionally only before a date)
+function latestMap(beforeS) {
+  const m = {};
+  S.attempts.forEach(a => { if (!beforeS || a.date < beforeS) m[a.num] = a; });
+  return m;
+}
+const hardOf = a => Math.max(a.logic, a.syntax);
+// problems that were hard once (4-5), were redone, and now feel easier (3 or less)
+function improvedList(beforeS) {
+  const latest = latestMap(beforeS);
+  return Object.values(latest).filter(a => a.redo && hardOf(a) <= 3 &&
+    S.attempts.some(x => x.num === a.num && hardOf(x) >= 4 && (!beforeS || x.date < beforeS)));
+}
+// weekend review: up to 2 problems that got easier, practised before this week, longest-waiting first
+function reviewList() {
+  S.reviews = S.reviews || {};
+  if (S.reviews[weekS]) return S.reviews[weekS];
+  const hard = weekendList();
+  const list = improvedList(iso(addDays(weekStart, 5)))
+    .filter(a => a.date < weekS && !hard.includes(a.num))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    .slice(0, 2).map(a => a.num);
+  if (isWeekend) { S.reviews[weekS] = list; save(); }
+  return list;
+}
+
 // ---------- render helpers ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const url = p => `https://leetcode.com/problems/${p.slug}/`;
 const $ = id => document.getElementById(id);
 
 function card(p, kind) {
-  const done = kind === "redo" ? redoneOn(p.num, weekS) : isDone(p.num);
+  const done = kind === "new" ? isDone(p.num) : redoneOn(p.num, weekS);
   return `<article class="card ${done ? "done" : ""}">
-    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : ""}</div>
+    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : kind === "review" ? '<span class="tag">Review</span>' : ""}</div>
     <h3><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a></h3>
     <p>${esc(p.desc)}</p>
     ${p.premium ? '<p class="small">This one needs LeetCode Premium. Solve it free at <a href="https://neetcode.io/practice" target="_blank" rel="noopener">neetcode.io/practice</a> (search the name).</p>' : ""}
@@ -115,16 +141,16 @@ function render() {
       document.title = `${todo.length} left today - LeetCode practice`;
     }
   } else {
-    const wl = weekendList();
-    const left = wl.filter(n => !redoneOn(n, weekS));
+    const wl = weekendList(), rl = reviewList();
+    const left = wl.concat(rl).filter(n => !redoneOn(n, weekS));
     $("todayTitle").textContent = "Redo day";
     if (left.length === 0) {
       $("todayLead").textContent = "";
-      $("todayList").innerHTML = `<div class="donebig"><strong>Free weekend.</strong>${wl.length ? "You did your redos. " : "Nothing was rated 4 or 5 this week, so no redos. "}Rest, and see you Sunday.</div>`;
+      $("todayList").innerHTML = `<div class="donebig"><strong>Free weekend.</strong>${wl.length + rl.length ? "You did your redos. " : "Nothing is rated 4 or 5 right now, so no redos. "}Rest, and see you Sunday.</div>`;
       document.title = "Free weekend - LeetCode practice";
     } else {
-      $("todayLead").textContent = "Optional: redo these from zero, any time on Friday or Saturday. They were the hardest ones this week.";
-      $("todayList").innerHTML = wl.map(n => card(byNum[n], "redo")).join("");
+      $("todayLead").textContent = "Optional: solve these again from zero, any time on Friday or Saturday. Redo = still rated 4 or 5. Review = was hard before and got easier, so you don't forget it.";
+      $("todayList").innerHTML = wl.map(n => card(byNum[n], "redo")).join("") + rl.map(n => card(byNum[n], "review")).join("");
       document.title = `${left.length} redo left - LeetCode practice`;
     }
   }
@@ -134,9 +160,10 @@ function render() {
     const p = byNum[n], d = isDone(n);
     return `<li class="${d ? "done" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span><a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></li>`;
   }).join("");
-  const wl = isWeekend ? weekendList() : weekendList();
-  $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3><p class="small" style="margin:0">${
-    wl.length ? `Up to 4 optional redos of problems still rated 4 or 5 (a redo that was still hard comes back again): ${wl.map(n => esc(byNum[n].name)).join(", ")}.` : "No redos so far. Problems you rate 4 or 5 come back here, at most 4. If a redo is still hard, it comes back again."}</p></div>`;
+  const wl2 = weekendList(), rl2 = reviewList();
+  $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3>
+    <p class="small" style="margin:0 0 6px"><strong>Redo (up to 4):</strong> problems whose latest rating is 4 or 5. ${wl2.length ? esc(wl2.map(n => byNum[n].name).join(", ")) + "." : "None right now."}</p>
+    <p class="small" style="margin:0"><strong>Review (up to 2):</strong> problems that were hard, you redid them, and now they are 3 or less. Practised before this week, longest-waiting first. ${rl2.length ? esc(rl2.map(n => byNum[n].name).join(", ")) + "." : "None yet."}</p></div>`;
 
   renderStats();
   renderAll();
@@ -150,7 +177,8 @@ function bars(label, rows) {
 }
 const STOP = new Set("the a an and or to of in on is was it i my for with that this but not be at as by from had have do did too very so if then just how what when".split(" "));
 function renderStats() {
-  const A = S.attempts;
+  const ALL = S.attempts;
+  const A = Object.values(latestMap());     // your latest rating of each problem
   if (!A.length) { $("stats").innerHTML = '<p class="empty">Finish a problem and rate it to see your stats.</p>'; return; }
   const L = avg(A.map(a => a.logic)), Sy = avg(A.map(a => a.syntax));
   const group = key => {
@@ -162,7 +190,7 @@ function renderStats() {
   const diffs = group(p => p.diff).sort((a, b) => ["Easy","Medium","Hard"].indexOf(a.label) - ["Easy","Medium","Hard"].indexOf(b.label));
   const hardest = [...A].sort((a, b) => Math.max(b.logic, b.syntax) - Math.max(a.logic, a.syntax) || (b.logic + b.syntax) - (a.logic + a.syntax)).slice(0, 5);
   const words = {};
-  A.forEach(a => (a.notes || "").toLowerCase().match(/[a-z']{3,}/g)?.forEach(w => { if (!STOP.has(w)) words[w] = (words[w] || 0) + 1; }));
+  ALL.forEach(a => (a.notes || "").toLowerCase().match(/[a-z']{3,}/g)?.forEach(w => { if (!STOP.has(w)) words[w] = (words[w] || 0) + 1; }));
   const topWords = Object.entries(words).sort((a, b) => b[1] - a[1]).slice(0, 12);
   const main = Math.abs(L - Sy) < 0.3 ? "Logic and syntax are about the same for you." : (Sy > L ? "Syntax is harder for you than logic. Practise Python basics." : "Logic is harder for you than syntax. Spend more time on the idea before coding.");
   $("stats").innerHTML = `
@@ -172,16 +200,18 @@ function renderStats() {
       <div><b>${topics[0].label === undefined ? "-" : esc(topics[0].label)}</b>hardest topic so far</div>
     </div>
     <p><strong>${main}</strong></p>
-    <p class="key">Bars show average rating, longer = harder<i style="background:var(--blue)"></i>Logic<i style="background:var(--med)"></i>Syntax</p>
+    <p class="key">Uses your latest rating of each problem. Longer bar = harder<i style="background:var(--blue)"></i>Logic<i style="background:var(--med)"></i>Syntax</p>
     <div class="grid">
       <div><h3>By topic</h3>${bars("", topics)}</div>
       <div><h3>By kind of problem</h3>${bars("", diffs)}
         <h3 style="margin-top:22px">Hardest problems</h3>
-        <ol class="hardlist">${hardest.map(a => `<li><a href="${url(byNum[a.num])}" target="_blank" rel="noopener">${esc(byNum[a.num].name)}</a> <span class="small">logic ${a.logic}, syntax ${a.syntax}${a.redo ? ", redo" : ""}</span></li>`).join("")}</ol>
+        <ol class="hardlist">${hardest.map(a => `<li><a href="${url(byNum[a.num])}" target="_blank" rel="noopener">${esc(byNum[a.num].name)}</a> <span class="small">logic ${a.logic}, syntax ${a.syntax}${a.redo ? " (after redo)" : ""}</span></li>`).join("")}</ol>
+        <h3 style="margin-top:22px">Got easier with practice</h3>
+        ${(() => { const imp = improvedList(); return imp.length ? `<ol class="hardlist">${imp.map(a => { const first = firstAttempt(a.num) || a; return `<li>${esc(byNum[a.num].name)} <span class="small">was logic ${first.logic}, syntax ${first.syntax}, now ${a.logic}, ${a.syntax}</span></li>`; }).join("")}</ol>` : '<p class="empty">When a hard problem feels easier on a redo, it shows here.</p>'; })()}
       </div>
       <div><h3>Words in your notes</h3>${topWords.length ? `<div class="chips">${topWords.map(([w, c]) => `<span class="chip">${esc(w)} ×${c}</span>`).join("")}</div>` : '<p class="empty">Write notes when you rate a problem to see them here.</p>'}
         <h3 style="margin-top:22px">Latest notes</h3>
-        ${A.filter(a => a.notes).slice(-5).reverse().map(a => `<p class="small"><strong>${esc(byNum[a.num].name)}:</strong> ${esc(a.notes)}</p>`).join("") || '<p class="empty">No notes yet.</p>'}
+        ${ALL.filter(a => a.notes).slice(-5).reverse().map(a => `<p class="small"><strong>${esc(byNum[a.num].name)}:</strong> ${esc(a.notes)}</p>`).join("") || '<p class="empty">No notes yet.</p>'}
       </div>
     </div>`;
 }
@@ -191,7 +221,7 @@ function renderAll() {
     const ps = P.filter(p => p.topic === t), d = ps.filter(p => isDone(p.num)).length;
     const open = d > 0 && d < ps.length || (d === 0 && TOPICS.slice(0, TOPICS.indexOf(t)).every(x => P.filter(p => p.topic === x).every(p => isDone(p.num))));
     return `<details class="topic"${open ? " open" : ""}><summary><h3>${esc(t)} <span>${d} / ${ps.length}</span></h3></summary><ul class="plist">${ps.map(p => {
-      const a = firstAttempt(p.num);
+      const a = isDone(p.num) ? latestMap()[p.num] : null;
       return `<li class="${a ? "done" : ""}"><span class="ck">${a ? "✓" : ""}</span>
         <span><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></span>
         <span class="meta">${a ? `logic ${a.logic} · syntax ${a.syntax}` : `<button class="ghost" data-rate="${p.num}" data-kind="new">Done</button>`}</span></li>`;
@@ -238,7 +268,7 @@ $("importFile").onchange = async e => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.attempts)) throw 0;
-    S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {}, weekends2: d.weekends2 || {} };
+    S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {}, weekends2: d.weekends2 || {}, reviews: d.reviews || {} };
     save(); location.reload();
   } catch (err) { $("backupMsg").textContent = "That file is not a backup from this site."; }
 };
