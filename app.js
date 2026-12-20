@@ -108,7 +108,7 @@ const $ = id => document.getElementById(id);
 function card(p, kind) {
   const done = kind === "new" ? isDone(p.num) : redoneOn(p.num, weekS);
   return `<article class="card ${done ? "done" : ""}">
-    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : kind === "review" ? '<span class="tag">Review</span>' : ""}</div>
+    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : kind === "review" ? '<span class="tag">Memory check</span>' : ""}</div>
     <h3><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a></h3>
     <p>${esc(p.desc)}</p>
     ${p.premium ? '<p class="small">This one needs LeetCode Premium. Solve it free at <a href="https://neetcode.io/practice" target="_blank" rel="noopener">neetcode.io/practice</a> (search the name).</p>' : ""}
@@ -149,7 +149,7 @@ function render() {
       $("todayList").innerHTML = `<div class="donebig"><strong>Free weekend.</strong>${wl.length + rl.length ? "You did your redos. " : "Nothing is rated 4 or 5 right now, so no redos. "}Rest, and see you Sunday.</div>`;
       document.title = "Free weekend - LeetCode practice";
     } else {
-      $("todayLead").textContent = "Optional: solve these again from zero, any time on Friday or Saturday. Redo = still rated 4 or 5. Review = was hard before and got easier, so you don't forget it.";
+      $("todayLead").textContent = "Optional: solve these again from zero, any time on Friday or Saturday. Redo = still rated 4 or 5. Memory check = was hard before and got easier, a blast from the past so you don't forget it.";
       $("todayList").innerHTML = wl.map(n => card(byNum[n], "redo")).join("") + rl.map(n => card(byNum[n], "review")).join("");
       document.title = `${left.length} redo left - LeetCode practice`;
     }
@@ -163,7 +163,7 @@ function render() {
   const wl2 = weekendList(), rl2 = reviewList();
   $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3>
     <p class="small" style="margin:0 0 6px"><strong>Redo (up to 4):</strong> problems whose latest rating is 4 or 5. ${wl2.length ? esc(wl2.map(n => byNum[n].name).join(", ")) + "." : "None right now."}</p>
-    <p class="small" style="margin:0"><strong>Review (up to 2):</strong> problems that were hard, you redid them, and now they are 3 or less. Practised before this week, longest-waiting first. ${rl2.length ? esc(rl2.map(n => byNum[n].name).join(", ")) + "." : "None yet."}</p></div>`;
+    <p class="small" style="margin:0"><strong>Memory check (up to 2):</strong> <em>blast from the past.</em> problems that were hard, you redid them, and now they are 3 or less. Practised before this week, longest-waiting first. ${rl2.length ? esc(rl2.map(n => byNum[n].name).join(", ")) + "." : "None yet."}</p></div>`;
 
   renderStats();
   renderAll();
@@ -206,7 +206,7 @@ function renderStats() {
       <div><h3>By kind of problem</h3>${bars("", diffs)}
         <h3 style="margin-top:22px">Hardest problems</h3>
         <ol class="hardlist">${hardest.map(a => `<li><a href="${url(byNum[a.num])}" target="_blank" rel="noopener">${esc(byNum[a.num].name)}</a> <span class="small">logic ${a.logic}, syntax ${a.syntax}${a.redo ? " (after redo)" : ""}</span></li>`).join("")}</ol>
-        <h3 style="margin-top:22px">Got easier with practice</h3>
+        <h3 style="margin-top:22px">Memory check <span class="small" style="font-family:Inter,sans-serif;font-weight:400">blast from the past</span></h3>
         ${(() => { const imp = improvedList(); return imp.length ? `<ol class="hardlist">${imp.map(a => { const first = firstAttempt(a.num) || a; return `<li>${esc(byNum[a.num].name)} <span class="small">was logic ${first.logic}, syntax ${first.syntax}, now ${a.logic}, ${a.syntax}</span></li>`; }).join("")}</ol>` : '<p class="empty">When a hard problem feels easier on a redo, it shows here.</p>'; })()}
       </div>
       <div><h3>Words in your notes</h3>${topWords.length ? `<div class="chips">${topWords.map(([w, c]) => `<span class="chip">${esc(w)} ×${c}</span>`).join("")}</div>` : '<p class="empty">Write notes when you rate a problem to see them here.</p>'}
