@@ -107,3 +107,38 @@ button.mini{min-height:34px;padding:0 10px;font-size:14px}
 #jobWeeks li b{font:600 22px Spectral,Georgia,serif}
 #jobWeeks li.hit{border-color:var(--easy)}
 button.mini{white-space:nowrap}
+.links a[aria-current=page]{text-decoration-thickness:3px}
+.weekbars{display:flex;gap:10px;align-items:flex-end;overflow-x:auto;padding-bottom:4px}
+.wb{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:44px;font-size:13px}
+.wb .col{height:120px;width:28px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--soft);border-radius:6px;overflow:hidden}
+.wb .n{background:var(--blue)}.wb .r{background:var(--med)}
+.stars{color:var(--blue);letter-spacing:2px;font-size:14px}.stars span{color:var(--line)}
+.warn{color:var(--hard)}
+details.jt summary{min-height:28px;font-size:14px}details.jt p{font-size:14px;white-space:pre-wrap;max-height:240px;overflow:auto}
+input#jResume{min-height:44px}
+.streak{margin-top:22px}
+.streakhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-bottom:10px}
+.streakhead .fire{font-size:30px}.streakhead b{font:600 44px Spectral,Georgia,serif;line-height:1}
+.streakhead .next{margin-left:auto;font-size:15px}
+.sbar{position:relative;height:30px;border-radius:10px;background:#0b2a8a;border:2px solid #4d7dff;box-shadow:inset 0 2px 6px rgba(0,0,0,.45);overflow:hidden}
+.sbar span{display:block;height:100%;border-radius:8px;background:linear-gradient(#a8ff9e 0%,#45e03a 35%,#1fae1a 70%,#0f7d10 100%);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2),inset 0 3px 0 rgba(255,255,255,.45);transition:width .6s ease}
+.sbar em{position:absolute;inset:0;display:grid;place-items:center;font:700 15px Inter,sans-serif;font-style:normal;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.7)}
+.streak .small{color:#fff;opacity:.9;margin:8px 0 0}
+.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;max-width:760px}
+.tasks li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;font-size:17px}
+.tasks .ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--blue);display:grid;place-items:center;color:#fff;font-size:15px;margin-top:1px}
+.tasks li.done{background:var(--soft)}.tasks li.done .ck{background:var(--easy);border-color:var(--easy)}
+.tasks li.done>div{color:var(--mute)}
+.tasks .row a.small{margin-left:4px}
+.days{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px}
+.days li{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);display:flex;flex-direction:column;gap:2px;font-size:14px}
+.days .day{font-weight:700;font-size:15px}
+.days .st{margin-top:6px;font-weight:600;font-size:13px;color:var(--mute)}
+.days li.ok{border-color:var(--easy)}.days li.ok .st{color:var(--easy)}
+.days li.now{outline:2px solid var(--blue)}.days li.now .st{color:var(--blue)}
+.days li.miss .st{color:var(--hard)}
+.goals{display:flex;flex-wrap:wrap;gap:12px}
+.goal{position:relative;width:92px;padding:12px 0;border-radius:14px;border:2px dashed var(--line);text-align:center;background:var(--card)}
+.goal b{display:block;font:600 28px Spectral,Georgia,serif}.goal span{font-size:13px;color:var(--mute)}
+.goal.won{border:2px solid var(--easy)}.goal.now{border:2px solid var(--blue)}
+.goal i{position:absolute;top:6px;right:8px;font-style:normal;color:var(--easy);font-weight:700}

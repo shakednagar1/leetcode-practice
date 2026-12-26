@@ -1,14 +1,16 @@
-// Job applications: shared by index.html (the "I applied" box) and jobs.html (the full list).
+// Job applications: shared by index.html (Today) and jobs.html.
 // Saved only in this browser, under its own key, so it never mixes with the LeetCode data.
 {
 const JKEY = "job-apps-v1";
 const GOAL = 5;                       // one a day, Sunday to Thursday
 const STATUSES = ["Applied", "Interview", "Rejected", "Offer", "No answer"];
+const ANSWERED = ["Interview", "Rejected", "Offer"];
 const SOURCES = ["LinkedIn", "Company site", "A friend", "Job board", "University", "Other"];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 const now = new Date();
 const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const todayS = iso(today);
@@ -26,13 +28,23 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 const $ = id => document.getElementById(id);
 const nice = s => parse(s).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const clamp = n => Math.max(1, Math.min(5, Math.round(+n) || 0)) || 0;
 
 const thisWeek = () => J.apps.filter(a => weekStartOf(a.date) === weekS).length;
+const appsBy = (weekStart, dayS) => J.apps.filter(a => weekStartOf(a.date) === weekStart && a.date <= dayS).length;
 // Same rule as LeetCode: 1 a day Sunday to Thursday, doing one early counts.
 function leftToday() {
   if (dow >= 5) return 0;
   return Math.max(0, Math.min(GOAL, dow + 1) - thisWeek());
 }
+
+// ---------- ranking: learn and grow counts double, then location ----------
+const score = t => (t.learn || 0) * 2 + (t.loc || 0);
+function ranked() {
+  return [...J.todo].sort((a, b) =>
+    (a.checked === "unknown") - (b.checked === "unknown") || score(b) - score(a) || (b.learn || 0) - (a.learn || 0));
+}
+const stars = n => n ? `<span class="stars" aria-label="${n} of 5">${"●".repeat(n)}<span>${"●".repeat(5 - n)}</span></span>` : "";
 
 // ---------- the form (one dialog, added to whichever page loads this) ----------
 document.body.insertAdjacentHTML("beforeend", `
@@ -48,8 +60,13 @@ document.body.insertAdjacentHTML("beforeend", `
     <input id="jLink" type="url" autocomplete="off" placeholder="https://...">
     <label for="jSource">Where did you find it?</label>
     <select id="jSource">${SOURCES.map(s => `<option>${s}</option>`).join("")}</select>
+    <label for="jResume">Which resume did you send?</label>
+    <input id="jResume" autocomplete="off" list="jResumes" placeholder="e.g. Shaked_Nagar_Resume_Mobileye_REM.docx">
+    <datalist id="jResumes"></datalist>
+    <label for="jText">Paste the job text <span class="small">(so you have it even after the page is gone)</span></label>
+    <textarea id="jText" rows="4" placeholder="Copy the job description from the job page and paste it here"></textarea>
     <label for="jNotes">Notes (optional)</label>
-    <textarea id="jNotes" rows="2" placeholder="e.g. sent the English resume, recruiter name"></textarea>
+    <textarea id="jNotes" rows="2" placeholder="e.g. recruiter name, referral"></textarea>
     <div class="row end">
       <button type="button" class="ghost" id="jobCancel">Cancel</button>
       <button type="submit">Save</button>
@@ -61,8 +78,11 @@ let fromTodo = null;   // the open job this form came from, if any
 function openForm(t) {
   fromTodo = t ? t.id : null;
   $("jCompany").value = t ? t.company : ""; $("jRole").value = t ? t.role : "";
-  $("jLink").value = t ? t.link || "" : ""; $("jNotes").value = "";
+  $("jLink").value = t ? t.link || "" : ""; $("jResume").value = t ? t.resume || "" : "";
+  $("jText").value = ""; $("jNotes").value = "";
   $("jSource").value = t && SOURCES.includes(t.source) ? t.source : SOURCES[0];
+  const names = [...new Set(J.todo.concat(J.apps).map(x => x.resume).filter(Boolean))];
+  $("jResumes").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
   $("jobSub").textContent = `Saved with today's date (${nice(todayS)}).`;
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   $("jCompany").focus();
@@ -71,9 +91,12 @@ $("jobCancel").onclick = () => dlg.close();
 $("jobForm").onsubmit = e => {
   const company = $("jCompany").value.trim(), role = $("jRole").value.trim();
   if (!company || !role) { e.preventDefault(); $("jobSub").textContent = "Please fill in the company and the job title."; return; }
+  const t = fromTodo ? J.todo.find(x => x.id === fromTodo) : null;
   J.apps.push({ id: Date.now(), date: todayS, company, role, link: safeUrl($("jLink").value.trim()),
-                source: $("jSource").value, notes: $("jNotes").value.trim(), status: "Applied" });
-  if (fromTodo) J.todo = J.todo.filter(t => t.id !== fromTodo);
+                source: $("jSource").value, resume: $("jResume").value.trim(), jobText: $("jText").value.trim(),
+                notes: $("jNotes").value.trim(), status: "Applied", statusDate: todayS,
+                location: t ? t.location || "" : "", learn: t ? t.learn || 0 : 0, loc: t ? t.loc || 0 : 0 });
+  if (fromTodo) J.todo = J.todo.filter(x => x.id !== fromTodo);
   fromTodo = null;
   save(); renderAll();
 };
@@ -82,37 +105,30 @@ document.addEventListener("click", e => {
   openForm(a.dataset.applied ? J.todo.find(t => t.id === +a.dataset.applied) : null);
 });
 
-// ---------- main page box ----------
-function renderBox() {
-  const el = $("jobBox"); if (!el) return;
-  const n = thisWeek(), left = leftToday(), weekend = dow >= 5;
-  const msg = weekend
-    ? (n >= GOAL ? "You hit 5 this week. Rest." : "Weekend. Nothing required, but you can still log one.")
-    : left > 1 ? `Send one today. You are ${left - 1} behind this week.` : left > 0 ? "Send one job application today." : "Done for today.";
-  el.innerHTML = `<div class="jobbox ${left > 0 ? "" : "ok"}">
-    <div><h3>Job application today</h3>
-      <p class="small" style="margin:0">${msg} <strong>${n} of ${GOAL} this week.</strong> <a href="jobs.html">See all applications</a></p>
-      ${J.todo.length && left > 0 ? `<p class="small" style="margin:4px 0 0">Next on your list: <strong>${esc(J.todo[0].company)}</strong>, ${esc(J.todo[0].role)}. ${J.todo.length} open job${J.todo.length > 1 ? "s" : ""} waiting on the <a href="jobs.html">jobs page</a>.</p>` : ""}
-      <div class="dots" aria-hidden="true">${Array.from({ length: GOAL }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>
-    <button type="button" data-applied>I applied</button></div>`;
-}
-
 // ---------- jobs page ----------
+function todoRow(t) {
+  return `<tr>
+    <td><strong>${esc(t.company)}</strong><div class="small">${esc(t.location || "")}</div></td>
+    <td>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.role)}</a>` : esc(t.role)}
+      ${t.checked === "unknown" ? '<div class="small warn">Couldn\'t check if it\'s open. Open the link first.</div>' : t.checked ? `<div class="small">Checked open ${nice(t.checked)}</div>` : ""}</td>
+    <td>${stars(t.learn)}<div class="small">${esc(t.learnWhy || "")}</div></td>
+    <td>${stars(t.loc)}<div class="small">${esc(t.locWhy || "")}</div></td>
+    <td class="small">${esc(t.notes || "")}</td>
+    <td><div class="row" style="flex-wrap:nowrap"><button type="button" class="mini" data-applied="${t.id}">I applied</button>
+      <button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></div></td>
+  </tr>`;
+}
+const todoTable = rows => `<div class="tablewrap"><table class="jobs">
+  <thead><tr><th>Company</th><th>Job</th><th>Learn and grow</th><th>Location</th><th>Good to know</th><th></th></tr></thead>
+  <tbody>${rows.map(todoRow).join("")}</tbody></table></div>`;
+
 function renderTodo() {
   const el = $("todoList"); if (!el) return;
+  const R = ranked(), top = R.slice(0, GOAL), rest = R.slice(GOAL);
   $("todoCount").textContent = J.todo.length ? `(${J.todo.length})` : "";
-  if (!J.todo.length) { el.innerHTML = '<p class="empty">No open jobs saved. Add some from a file below.</p>'; return; }
-  el.innerHTML = `<div class="tablewrap"><table class="jobs">
-    <thead><tr><th>Company</th><th>Job</th><th>Where</th><th>Good to know</th><th>Checked</th><th></th></tr></thead>
-    <tbody>${J.todo.map(t => `<tr>
-      <td><strong>${esc(t.company)}</strong></td>
-      <td>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.role)}</a>` : esc(t.role)}</td>
-      <td>${esc(t.location || "")}</td>
-      <td class="small">${esc(t.notes || "")}</td>
-      <td class="small">${t.checked ? (t.checked === "unknown" ? "Couldn't check, open the link" : "Open on " + nice(t.checked)) : ""}</td>
-      <td><div class="row" style="flex-wrap:nowrap"><button type="button" class="mini" data-applied="${t.id}">I applied</button>
-        <button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></div></td>
-    </tr>`).join("")}</tbody></table></div>`;
+  if (!J.todo.length) { $("topList").innerHTML = '<p class="empty">No open jobs saved. Add some from a file at the bottom of the page.</p>'; el.innerHTML = ""; return; }
+  $("topList").innerHTML = todoTable(top);
+  el.innerHTML = rest.length ? todoTable(rest) : '<p class="empty">All your open jobs are in the top 5 above.</p>';
 }
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-deltodo]"); if (!d) return;
@@ -121,12 +137,43 @@ document.addEventListener("click", e => {
   setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = "Remove"; } }, 3000);
 });
 
+function renderStats() {
+  const el = $("jobStats"); if (!el) return;
+  const A = J.apps, n = A.length;
+  if (!n) { el.innerHTML = '<p class="empty">Send your first application to see stats.</p>'; return; }
+  const answered = A.filter(a => ANSWERED.includes(a.status));
+  const count = s => A.filter(a => a.status === s).length;
+  const waits = answered.filter(a => a.statusDate).map(a => daysBetween(a.date, a.statusDate)).filter(d => d >= 0);
+  const avgWait = waits.length ? Math.round(waits.reduce((x, y) => x + y, 0) / waits.length) : null;
+  const stale = A.filter(a => a.status === "Applied" && daysBetween(a.date, todayS) >= 21);
+  const bySource = {};
+  A.forEach(a => { const s = a.source || "Other"; bySource[s] = bySource[s] || { n: 0, ans: 0 }; bySource[s].n++; if (ANSWERED.includes(a.status)) bySource[s].ans++; });
+  const weeks = {};
+  A.forEach(a => { const w = weekStartOf(a.date); weeks[w] = (weeks[w] || 0) + 1; });
+  const hit = Object.values(weeks).filter(c => c >= GOAL).length;
+  el.innerHTML = `
+    <div class="big">
+      <div class="accent"><b>${n}</b>applications sent</div>
+      <div><b>${Math.round(answered.length / n * 100)}%</b>got an answer</div>
+      <div><b style="color:var(--easy)">${count("Interview") + count("Offer")}</b>interviews and offers</div>
+      <div><b>${count("Rejected")}</b>rejections</div>
+      <div><b>${avgWait === null ? "-" : avgWait}</b>days to an answer, on average</div>
+      <div><b>${hit}</b>week${hit === 1 ? "" : "s"} with 5 sent</div>
+    </div>
+    <div class="grid">
+      <div><h3>Where your answers come from</h3>${Object.entries(bySource).sort((a, b) => b[1].n - a[1].n).map(([s, v]) => `
+        <div class="brow"><div>${esc(s)}<div class="small">${v.n} sent, ${v.ans} answered</div></div>
+        <div class="bars"><div class="b l" style="width:${v.n / n * 100}%"></div><div class="b s" style="width:${v.ans / n * 100}%"></div></div></div>`).join("")}
+        <p class="key"><i style="background:var(--blue)"></i>Sent<i style="background:var(--med)"></i>Answered</p></div>
+      <div><h3>Follow up</h3>${stale.length ? `<p class="small" style="margin-top:0">No answer after 3 weeks. Send a short follow-up email, or mark it "No answer".</p><ul class="hardlist">${stale.map(a => `<li><strong>${esc(a.company)}</strong>, ${esc(a.role)} <span class="small">sent ${nice(a.date)}</span></li>`).join("")}</ul>` : '<p class="empty">Nothing waiting more than 3 weeks.</p>'}</div>
+    </div>`;
+}
+
 function renderPage() {
-  renderTodo();
+  renderTodo(); renderStats();
   const el = $("jobList"); if (!el) return;
   $("jobWeek").textContent = `${thisWeek()} of ${GOAL} this week`;
   $("jobTotal").textContent = `${J.apps.length} application${J.apps.length === 1 ? "" : "s"} in total`;
-  // weeks, newest first, from the first application to this week
   const weeks = {};
   J.apps.forEach(a => { const w = weekStartOf(a.date); weeks[w] = (weeks[w] || 0) + 1; });
   weeks[weekS] = weeks[weekS] || 0;
@@ -137,20 +184,22 @@ function renderPage() {
   if (!J.apps.length) { el.innerHTML = '<p class="empty">No applications yet. Click "I applied" after you send one.</p>'; return; }
   const rows = [...J.apps].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
   el.innerHTML = `<div class="tablewrap"><table class="jobs">
-    <thead><tr><th>Date</th><th>Company</th><th>Job</th><th>Found on</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+    <thead><tr><th>Date</th><th>Company</th><th>Job</th><th>Resume sent</th><th>Status</th><th>Notes</th><th></th></tr></thead>
     <tbody>${rows.map(a => `<tr>
-      <td>${nice(a.date)}</td>
+      <td>${nice(a.date)}<div class="small">${esc(a.source || "")}</div></td>
       <td><strong>${esc(a.company)}</strong></td>
-      <td>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.role)}</a>` : esc(a.role)}</td>
-      <td>${esc(a.source || "")}</td>
-      <td><select data-status="${a.id}" aria-label="Status for ${esc(a.company)}" class="st ${esc((a.status || "Applied").replace(" ", ""))}">${STATUSES.map(s => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select></td>
+      <td>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">${esc(a.role)}</a>` : esc(a.role)}
+        ${a.jobText ? `<details class="jt"><summary>Job text</summary><p>${esc(a.jobText)}</p></details>` : ""}</td>
+      <td class="small">${esc(a.resume || "")}</td>
+      <td><select data-status="${a.id}" aria-label="Status for ${esc(a.company)}" class="st ${esc((a.status || "Applied").replace(" ", ""))}">${STATUSES.map(s => `<option${s === a.status ? " selected" : ""}>${s}</option>`).join("")}</select>
+        ${a.statusDate && a.status !== "Applied" ? `<div class="small">since ${nice(a.statusDate)}</div>` : ""}</td>
       <td class="small">${esc(a.notes || "")}</td>
       <td><button type="button" class="ghost mini" data-del="${a.id}" aria-label="Delete ${esc(a.company)}">Delete</button></td>
     </tr>`).join("")}</tbody></table></div>`;
 }
 document.addEventListener("change", e => {
   const s = e.target.closest("[data-status]"); if (!s) return;
-  const a = J.apps.find(x => x.id === +s.dataset.status); if (a) { a.status = s.value; save(); renderAll(); }
+  const a = J.apps.find(x => x.id === +s.dataset.status); if (a) { a.status = s.value; a.statusDate = todayS; save(); renderAll(); }
 });
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-del]"); if (!d) return;
@@ -159,7 +208,7 @@ document.addEventListener("click", e => {
   setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = "Delete"; } }, 3000);
 });
 
-// add applications from a file (merges, never deletes)
+// ---------- add from a file (merges, never deletes; updates ratings of jobs already saved) ----------
 document.addEventListener("change", async e => {
   if (e.target.id !== "jobImport") return;
   const f = e.target.files[0]; if (!f) return;
@@ -167,38 +216,46 @@ document.addEventListener("change", async e => {
   try {
     const d = JSON.parse(await f.text());
     const src = d.jobs && typeof d.jobs === "object" ? d.jobs : d;
-    const list = Array.isArray(src.apps) ? src.apps : [];
-    const todo = Array.isArray(src.todo) ? src.todo : [];
     if (!Array.isArray(src.apps) && !Array.isArray(src.todo)) throw 0;
+    const list = Array.isArray(src.apps) ? src.apps : [], todo = Array.isArray(src.todo) ? src.todo : [];
     const key = a => `${a.date}|${a.company}|${a.role}`.toLowerCase();
     const have = new Set(J.apps.map(key));
-    let added = 0;
+    let added = 0, addedT = 0, updated = 0;
     list.forEach((a, i) => {
       if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(a.date || "") || !a.company || !a.role || have.has(key(a))) return;
       J.apps.push({ id: Date.now() + i, date: a.date, company: String(a.company), role: String(a.role), link: safeUrl(a.link),
-                    source: String(a.source || "Other"), notes: String(a.notes || ""), status: STATUSES.includes(a.status) ? a.status : "Applied" });
+                    source: String(a.source || "Other"), resume: String(a.resume || ""), jobText: String(a.jobText || ""),
+                    notes: String(a.notes || ""), status: STATUSES.includes(a.status) ? a.status : "Applied",
+                    statusDate: /^\d{4}-\d{2}-\d{2}$/.test(a.statusDate || "") ? a.statusDate : a.date });
       have.add(key(a)); added++;
     });
     const tkey = t => `${t.company}|${t.role}`.toLowerCase();
-    const haveT = new Set(J.todo.map(tkey).concat(J.apps.map(tkey)));
-    let addedT = 0;
+    const appliedKeys = new Set(J.apps.map(tkey));
     todo.forEach((t, i) => {
-      if (!t || !t.company || !t.role || haveT.has(tkey(t))) return;
-      J.todo.push({ id: Date.now() + 1000 + i, company: String(t.company), role: String(t.role), link: safeUrl(t.link),
-                    location: String(t.location || ""), source: String(t.source || ""), notes: String(t.notes || ""),
-                    checked: /^\d{4}-\d{2}-\d{2}$|^unknown$/.test(t.checked || "") ? t.checked : "" });
-      haveT.add(tkey(t)); addedT++;
+      if (!t || !t.company || !t.role || appliedKeys.has(tkey(t))) return;
+      const clean = { company: String(t.company), role: String(t.role), link: safeUrl(t.link), location: String(t.location || ""),
+                      source: String(t.source || ""), notes: String(t.notes || ""), resume: String(t.resume || ""),
+                      learn: clamp(t.learn), loc: clamp(t.loc), learnWhy: String(t.learnWhy || ""), locWhy: String(t.locWhy || ""),
+                      checked: /^\d{4}-\d{2}-\d{2}$|^unknown$/.test(t.checked || "") ? t.checked : "" };
+      const old = J.todo.find(x => tkey(x) === tkey(t));
+      if (old) { Object.assign(old, clean); updated++; }
+      else { J.todo.push(Object.assign({ id: Date.now() + 1000 + i }, clean)); addedT++; }
     });
     save(); renderAll();
     const parts = [];
     if (added) parts.push(`${added} application${added > 1 ? "s" : ""}`);
     if (addedT) parts.push(`${addedT} open job${addedT > 1 ? "s" : ""}`);
-    msg.textContent = parts.length ? `Added ${parts.join(" and ")}.` : "Nothing new in that file.";
-  } catch (err) { msg.textContent = "That file doesn't have applications in it."; }
+    msg.textContent = ((parts.length ? `Added ${parts.join(" and ")}. ` : "") + (updated ? `Updated ${updated} saved job${updated > 1 ? "s" : ""}.` : "")) || "Nothing new in that file.";
+  } catch (err) { msg.textContent = "That file doesn't have jobs in it."; }
   e.target.value = "";
 });
 
-function renderAll() { renderBox(); renderPage(); }
-window.JOBS = { key: JKEY, get: () => J, set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); } };
+const listeners = [];
+function renderAll() { renderPage(); listeners.forEach(f => f()); }
+window.JOBS = {
+  key: JKEY, GOAL, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
+  onChange: f => listeners.push(f),
+  set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); }
+};
 renderAll();
 }

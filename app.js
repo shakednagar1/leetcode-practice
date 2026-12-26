@@ -100,6 +100,10 @@ function reviewList() {
   return list;
 }
 
+// shared with the Momentum page (index.html), which loads this file without the LeetCode page's parts
+window.LC = { S: () => S, P, byNum, W, todayList, weekendList, reviewList, isDone, redoneOn, firstAttempt, latestMap, plannedDay,
+              url: p => `https://leetcode.com/problems/${p.slug}/`, today, todayS, dow, weekS, isWeekend, save: () => save() };
+if (document.getElementById("todayList")) {
 // ---------- render helpers ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const url = p => `https://leetcode.com/problems/${p.slug}/`;
@@ -171,7 +175,36 @@ function render() {
     <p class="small" style="margin:0"><strong>Memory check (up to 2):</strong> <em>blast from the past.</em> problems that were hard, you redid them, and now they are 3 or less. Practised before this week, longest-waiting first. ${rl2.length ? esc(rl2.map(n => byNum[n].name).join(", ")) + "." : "None yet."}</p></div>`;
 
   renderStats();
+  renderProgress();
   renderAll();
+}
+
+function renderProgress() {
+  const firsts = S.attempts.filter(a => !a.redo);
+  const redos = S.attempts.filter(a => a.redo);
+  const weekOf = d => iso(addDays(parse(d), -parse(d).getDay()));
+  const weeks = {};
+  S.attempts.forEach(a => { const w = weekOf(a.date); weeks[w] = weeks[w] || { n: 0, r: 0 }; a.redo ? weeks[w].r++ : weeks[w].n++; });
+  weeks[weekS] = weeks[weekS] || { n: 0, r: 0 };
+  const keys = Object.keys(weeks).sort().slice(-10);
+  const max = Math.max(10, ...keys.map(k => weeks[k].n + weeks[k].r));
+  const doneW = W.list.filter(isDone).length;
+  const need = isWeekend ? W.list.length : Math.min(W.list.length, 2 * (dow - W.startDow + 1));
+  const diff = doneW - need;
+  const left = 150 - P.filter(p => isDone(p.num)).length;
+  const weeksLeft = Math.ceil(left / 10);
+  $("progress").innerHTML = `
+    <div class="big">
+      <div class="accent"><b>${firsts.length}</b>problems solved</div>
+      <div><b>${redos.length}</b>redos done</div>
+      <div><b style="color:${diff < 0 ? "var(--hard)" : "var(--easy)"}">${diff > 0 ? "+" + diff : diff}</b>${diff < 0 ? "behind" : diff > 0 ? "ahead" : "on track"} this week</div>
+      <div><b>${weeksLeft}</b>weeks to finish all 150 at 10 a week</div>
+    </div>
+    <h3>Problems per week</h3>
+    <p class="key">Last 10 weeks<i style="background:var(--blue)"></i>New<i style="background:var(--med)"></i>Redo</p>
+    <div class="weekbars">${keys.map(k => `<div class="wb" title="${weeks[k].n} new, ${weeks[k].r} redo">
+      <div class="col"><span class="r" style="height:${weeks[k].r / max * 100}%"></span><span class="n" style="height:${weeks[k].n / max * 100}%"></span></div>
+      <b>${weeks[k].n + weeks[k].r}</b><span class="small">${parse(k).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span></div>`).join("")}</div>`;
 }
 
 function avg(a) { return a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0; }
@@ -282,4 +315,5 @@ $("importFile").onchange = async e => {
 };
 
 render();
+}   // end of LeetCode page parts
 }

@@ -25,3 +25,11 @@ To stop it, delete the shortcut from `%APPDATA%\Microsoft\Windows\Start Menu\Pro
 ## Daily reminders (Windows)
 Double-click `add-reminders.bat` once. The site opens at 10:00 and 18:00, Sunday to Thursday, while the computer is on.
 To stop them, double-click `remove-reminders.bat`.
+
+## Pages
+
+- `index.html` **Today**: today's to-do list, this week, and your streak (goals at 3, 7, 14, 30, 60, 100... days).
+- `leetcode.html` **LeetCode**: this week's problems, redos, ratings, stats, progress over time, all 150.
+- `jobs.html` **Jobs**: top 5 open jobs (rated for learning and location), applications, stats.
+
+Your data is saved only in your browser, never in this repository.

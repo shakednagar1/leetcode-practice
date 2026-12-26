@@ -16,7 +16,9 @@
       <p class="sub" id="jobTotal"></p>
     </div>
     <nav class="links">
-      <a href="index.html">LeetCode practice</a>
+      <a href="index.html">Today</a>
+      <a href="leetcode.html">LeetCode</a>
+      <a href="jobs.html" aria-current="page">Jobs</a>
     </nav>
   </div>
   <div class="wrap prog">
@@ -27,8 +29,10 @@
 <main>
   <section class="band">
     <div class="wrap">
-      <h2>Open jobs to apply to <span class="small" id="todoCount"></span></h2>
-      <p class="lead">Jobs you saved and still want to send. Click "I applied" after you send one: it moves down to your applications with today's date and counts for the week.</p>
+      <h2>This week's top 5</h2>
+      <p class="lead">Your best open jobs, sorted by how much you'd learn and grow (counts double), then location. Tel Aviv and nearby score high; Jerusalem only for strong growth jobs. Click "I applied" after you send one: it moves to your applications with today's date and counts for the week.</p>
+      <div id="topList"></div>
+      <h3 style="margin-top:32px">More open jobs <span class="small" id="todoCount"></span></h3>
       <div id="todoList"></div>
     </div>
   </section>
@@ -41,6 +45,13 @@
       </div>
       <p class="lead" style="margin-top:8px">5 a week, one a day from Sunday to Thursday. Doing one early counts. Change the status when you hear back.</p>
       <div id="jobList"></div>
+    </div>
+  </section>
+
+  <section class="band stats">
+    <div class="wrap">
+      <h2>How it's going</h2>
+      <div id="jobStats"></div>
     </div>
   </section>
 
