@@ -46,7 +46,14 @@
 
   <section class="band foot">
     <div class="wrap">
-      <p class="small" style="margin:0">Saved only in this browser, never on GitHub. The backup button on the LeetCode page saves your applications too.</p>
+      <h2>Add from a file</h2>
+      <p class="lead">Adds the applications in a file to your list. Nothing already here is changed or removed.</p>
+      <div class="row">
+        <label class="btn ghost" for="jobImport">Choose a file</label>
+        <input type="file" id="jobImport" accept="application/json,.json" hidden>
+        <span class="small" id="jobImportMsg"></span>
+      </div>
+      <p class="small" style="margin-top:20px">Saved only in this browser, never on GitHub. The backup button on the LeetCode page saves your applications too.</p>
     </div>
   </section>
 </main>

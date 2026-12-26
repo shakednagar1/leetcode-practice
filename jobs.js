@@ -125,6 +125,30 @@ document.addEventListener("click", e => {
   setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = "Delete"; } }, 3000);
 });
 
+// add applications from a file (merges, never deletes)
+document.addEventListener("change", async e => {
+  if (e.target.id !== "jobImport") return;
+  const f = e.target.files[0]; if (!f) return;
+  const msg = $("jobImportMsg");
+  try {
+    const d = JSON.parse(await f.text());
+    const list = Array.isArray(d.apps) ? d.apps : d.jobs && Array.isArray(d.jobs.apps) ? d.jobs.apps : null;
+    if (!list) throw 0;
+    const key = a => `${a.date}|${a.company}|${a.role}`.toLowerCase();
+    const have = new Set(J.apps.map(key));
+    let added = 0;
+    list.forEach((a, i) => {
+      if (!a || !/^\d{4}-\d{2}-\d{2}$/.test(a.date || "") || !a.company || !a.role || have.has(key(a))) return;
+      J.apps.push({ id: Date.now() + i, date: a.date, company: String(a.company), role: String(a.role), link: safeUrl(a.link),
+                    source: String(a.source || "Other"), notes: String(a.notes || ""), status: STATUSES.includes(a.status) ? a.status : "Applied" });
+      have.add(key(a)); added++;
+    });
+    save(); renderAll();
+    msg.textContent = added ? `Added ${added} application${added > 1 ? "s" : ""}.` : "Nothing new in that file.";
+  } catch (err) { msg.textContent = "That file doesn't have applications in it."; }
+  e.target.value = "";
+});
+
 function renderAll() { renderBox(); renderPage(); }
 window.JOBS = { key: JKEY, get: () => J, set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [] }; save(); } };
 renderAll();
