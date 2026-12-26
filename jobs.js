@@ -114,8 +114,7 @@ function todoRow(t) {
     <td>${stars(t.learn)}<div class="small">${esc(t.learnWhy || "")}</div></td>
     <td>${stars(t.loc)}<div class="small">${esc(t.locWhy || "")}</div></td>
     <td class="small">${esc(t.notes || "")}</td>
-    <td><div class="row" style="flex-wrap:nowrap"><button type="button" class="mini" data-applied="${t.id}">I applied</button>
-      <button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></div></td>
+    <td><button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></td>
   </tr>`;
 }
 const todoTable = rows => `<div class="tablewrap"><table class="jobs">
@@ -124,11 +123,8 @@ const todoTable = rows => `<div class="tablewrap"><table class="jobs">
 
 function renderTodo() {
   const el = $("todoList"); if (!el) return;
-  const R = ranked(), top = R.slice(0, GOAL), rest = R.slice(GOAL);
   $("todoCount").textContent = J.todo.length ? `(${J.todo.length})` : "";
-  if (!J.todo.length) { $("topList").innerHTML = '<p class="empty">No open jobs saved. Add some from a file at the bottom of the page.</p>'; el.innerHTML = ""; return; }
-  $("topList").innerHTML = todoTable(top);
-  el.innerHTML = rest.length ? todoTable(rest) : '<p class="empty">All your open jobs are in the top 5 above.</p>';
+  el.innerHTML = J.todo.length ? todoTable(ranked()) : '<p class="empty">No open jobs saved. Add some from a file at the bottom of the page.</p>';
 }
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-deltodo]"); if (!d) return;
@@ -253,7 +249,7 @@ document.addEventListener("change", async e => {
 const listeners = [];
 function renderAll() { renderPage(); listeners.forEach(f => f()); }
 window.JOBS = {
-  key: JKEY, GOAL, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
+  stars, esc, key: JKEY, GOAL, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
   onChange: f => listeners.push(f),
   set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); }
 };

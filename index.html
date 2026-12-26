@@ -30,6 +30,9 @@
       <h2 id="todoTitle">To do today</h2>
       <p class="lead" id="todoLead"></p>
       <ul class="tasks" id="tasks"></ul>
+      <div id="cards" class="cards" style="margin-top:20px"></div>
+      <div id="more"></div>
+      <div id="top5"></div>
     </div>
   </section>
 
@@ -48,6 +51,21 @@
     </div>
   </section>
 </main>
+
+<dialog id="rate">
+  <form method="dialog" id="rateForm">
+    <h3 id="rateTitle"></h3>
+    <p class="small" id="rateSub"></p>
+    <fieldset><legend>How hard was the logic?</legend><div class="scale" id="logicScale"></div></fieldset>
+    <fieldset><legend>How hard was the syntax (Python)?</legend><div class="scale" id="syntaxScale"></div></fieldset>
+    <label for="notes">Anything extra? What was hard, what to remember</label>
+    <textarea id="notes" rows="3" placeholder="e.g. forgot True with a capital T"></textarea>
+    <div class="row end">
+      <button type="button" class="ghost" id="rateCancel">Cancel</button>
+      <button type="submit" id="rateSave">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="problems.js"></script>
 <script src="app.js"></script>

@@ -56,35 +56,58 @@ function render() {
 
   // today's tasks
   const tasks = [];
+  let cards = [];
   if (!LC.isWeekend) {
     const { todo, doneToday } = LC.todayList();
     doneToday.forEach(n => tasks.push({ done: true, html: `LeetCode: <strong>${esc(LC.byNum[n].name)}</strong>` }));
     todo.forEach(n => { const p = LC.byNum[n];
       tasks.push({ html: `LeetCode: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a> <span class="small ${p.diff}">${p.diff}</span>
-        <div class="small">Solve it, then rate it on the <a href="leetcode.html">LeetCode page</a>.</div>` }); });
+        <div class="small">Open its card below, solve it, then click "I finished it" to rate it.</div>` }); });
+    cards = todo.map(n => LC.card(LC.byNum[n], "new"));
     if (!todo.length && !doneToday.length) tasks.push({ done: true, html: "LeetCode: you're ahead, nothing left for today" });
     const left = JB.leftToday();
     if (left > 0) {
       const top = JB.ranked()[0];
       tasks.push({ html: `Send ${left > 1 ? `${left} job applications <span class="small warn">(you're ${left - 1} behind this week)</span>` : "1 job application"}
         ${top ? `<div class="small">Best open job: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a></div>` : '<div class="small">Find one and add it on the <a href="jobs.html">Jobs page</a>.</div>'}
-        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="jobs.html">See the top 5</a></div>` });
+        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">See the top 5</a></div>` });
     } else tasks.push({ done: true, html: `Job application: done (${JB.thisWeek()} of ${JB.GOAL} this week)` });
   } else {
     const all = LC.weekendList().map(n => [n, "Redo"]).concat(LC.reviewList().map(n => [n, "Memory check"]));
     all.forEach(([n, kind]) => { const p = LC.byNum[n], done = LC.redoneOn(n, weekS);
       tasks.push({ done, html: `${kind}: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a>
-        ${done ? "" : '<div class="small">Solve it from zero, then mark it on the <a href="leetcode.html">LeetCode page</a>.</div>'}` }); });
+        ${done ? "" : '<div class="small">Solve it from zero, then click "I finished it" on its card below.</div>'}` }); });
+    cards = all.filter(([n]) => !LC.redoneOn(n, weekS)).map(([n, kind]) => LC.card(LC.byNum[n], kind === "Redo" ? "redo" : "review"));
+    if (JB.thisWeek() < JB.GOAL) tasks.push({ optional: true, html: `Optional: send a job application (${JB.thisWeek()} of ${JB.GOAL} this week). <a href="#top5">See the top 5</a>` });
     if (!all.length) tasks.push({ done: true, html: "Free weekend: no redos. Rest, see you Sunday." });
   }
-  const leftN = tasks.filter(t => !t.done).length;
+  const leftN = tasks.filter(t => !t.done && !t.optional).length;
   $("todoTitle").textContent = leftN ? "To do today" : "All done for today 🎉";
   $("todoLead").textContent = leftN ? `${leftN} thing${leftN > 1 ? "s" : ""} left.` + (LC.isWeekend ? " Weekend redos keep your streak going." : "") : "Your streak is safe. See you tomorrow.";
-  $("tasks").innerHTML = tasks.map(t => `<li class="${t.done ? "done" : ""}"><span class="ck" aria-hidden="true">${t.done ? "✓" : ""}</span><div>${t.html}</div></li>`).join("");
+  $("tasks").innerHTML = tasks.map(t => `<li class="${t.done ? "done" : t.optional ? "opt" : ""}"><span class="ck" aria-hidden="true">${t.done ? "✓" : ""}</span><div>${t.html}</div></li>`).join("");
   document.title = leftN ? `${leftN} left today` : "Done for today";
 
-  // this week
+  $("cards").innerHTML = cards.join("");
+
+  // the rest of this week's problems: work ahead on weekdays, catch up on the weekend
   const W = LC.W;
+  const shown = LC.isWeekend ? [] : LC.todayList().todo;
+  const rest = W.list.filter(n => !LC.isDone(n) && !shown.includes(n));
+  $("more").innerHTML = rest.length ? `<details class="more"${LC.isWeekend ? " open" : ""}>
+    <summary><h3>${LC.isWeekend ? `Not finished this week (${rest.length})` : `Work ahead: the rest of this week (${rest.length})`}</h3></summary>
+    <p class="small">${LC.isWeekend ? "Optional. Finish them now and they count for this week." : "Optional. Doing one early counts, so you won't need to do it on its day."}</p>
+    <div class="cards">${rest.map(n => LC.card(LC.byNum[n], "new")).join("")}</div></details>` : "";
+
+  // top 5 jobs to apply to
+  const top = JB.ranked().slice(0, JB.GOAL);
+  $("top5").innerHTML = top.length ? `<h3 style="margin-top:28px">Top 5 jobs to apply to</h3>
+    <p class="small">Sorted by learn and grow (counts double), then location. <a href="jobs.html">All open jobs</a></p>
+    <ol class="top5">${top.map(t => `<li><div><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
+      <div class="small">${esc(t.location || "")}${t.checked === "unknown" ? ' · <span class="warn">couldn\'t check if it\'s open</span>' : ""}</div>
+      <div class="small">Learn ${JB.stars(t.learn)} Location ${JB.stars(t.loc)}</div></div>
+      <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ol>` : "";
+
+  // this week
   $("days").innerHTML = DAYS.map((name, i) => {
     const dS = iso(addDays(parse(weekS), i)), past = dS < todayS, isToday = dS === todayS;
     const lc = S.attempts.filter(a => a.date === dS && (i <= 4 ? !a.redo : a.redo)).length;
@@ -98,5 +121,6 @@ function render() {
   }).join("");
 }
 JB.onChange(render);
+LC.onRated(render);
 render();
 }

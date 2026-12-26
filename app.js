@@ -103,7 +103,57 @@ function reviewList() {
 // shared with the Momentum page (index.html), which loads this file without the LeetCode page's parts
 window.LC = { S: () => S, P, byNum, W, todayList, weekendList, reviewList, isDone, redoneOn, firstAttempt, latestMap, plannedDay,
               url: p => `https://leetcode.com/problems/${p.slug}/`, today, todayS, dow, weekS, isWeekend, save: () => save() };
-if (document.getElementById("todayList")) {
+// ---------- problem card + rating dialog (used by the Today page) ----------
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const $ = id => document.getElementById(id);
+const url = p => `https://leetcode.com/problems/${p.slug}/`;
+const rated = [];
+window.LC.onRated = f => rated.push(f);
+window.LC.card = (p, kind) => {
+  const done = kind === "new" ? isDone(p.num) : redoneOn(p.num, weekS);
+  return `<article class="card ${done ? "done" : ""}">
+    <div><span class="tag">${esc(p.topic)}</span><span class="tag ${p.diff}">${p.diff}</span>${kind === "redo" ? '<span class="tag">Redo</span>' : kind === "review" ? '<span class="tag">Memory check</span>' : ""}</div>
+    <h3><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a></h3>
+    <p>${esc(p.desc)}</p>
+    ${p.premium ? '<p class="small">This one needs LeetCode Premium. Solve it free at <a href="https://neetcode.io/practice" target="_blank" rel="noopener">neetcode.io/practice</a> (search the name).</p>' : ""}
+    <details><summary>Show hint</summary><p>${esc(p.hint)}</p></details>
+    <div class="row">
+      <a class="btn" href="${url(p)}" target="_blank" rel="noopener">Solve on LeetCode</a>
+      ${done ? '<span class="small">Done ✓</span>' : `<button class="ghost" data-rate="${p.num}" data-kind="${kind}">I finished it</button>`}
+    </div>
+  </article>`;
+};
+if ($("rate")) {
+const dlg = $("rate");
+let cur = null;
+function scale(el, name) {
+  el.innerHTML = [1,2,3,4,5].map(v => `<button type="button" data-v="${v}" aria-pressed="false" aria-label="${name} ${v}">${v}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; cur[name] = +b.dataset.v; [...el.children].forEach(c => c.setAttribute("aria-pressed", c === b)); };
+}
+function openRate(num, kind) {
+  const p = byNum[num];
+  cur = { num, kind, logic: 0, syntax: 0 };
+  $("rateTitle").textContent = p.name;
+  $("rateSub").textContent = "1 = very easy, 5 = very hard";
+  scale($("logicScale"), "logic"); scale($("syntaxScale"), "syntax");
+  $("notes").value = "";
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rate]");
+  if (b) openRate(+b.dataset.rate, b.dataset.kind);
+});
+$("rateCancel").onclick = () => dlg.close();
+$("rateForm").onsubmit = e => {
+  if (!cur.logic || !cur.syntax) { e.preventDefault(); $("rateSub").textContent = "Please pick a number for both logic and syntax."; return; }
+  S.attempts.push({ num: cur.num, date: todayS, logic: cur.logic, syntax: cur.syntax, notes: $("notes").value.trim(), redo: cur.kind === "redo" || isDone(cur.num) });
+  save(); rated.forEach(f => f());
+};
+}
+}
+
+if (document.getElementById("weekList")) {
 // ---------- render helpers ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const url = p => `https://leetcode.com/problems/${p.slug}/`;
@@ -124,14 +174,14 @@ function card(p, kind) {
   </article>`;
 }
 
-let openNum = null;   // week tile opened by click
 function render() {
   const doneN = P.filter(p => isDone(p.num)).length;
   $("dateline").textContent = `${DAYS[dow]}, ${today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
   $("progbar").style.width = (doneN / 150 * 100) + "%";
   $("progtext").textContent = `${doneN} of 150 problems done`;
 
-  // Today
+  // Today (only on pages that still show it)
+  if ($("todayList")) {
   if (!isWeekend) {
     const { todo, doneToday } = todayList();
     $("todayTitle").textContent = "Today";
@@ -160,15 +210,13 @@ function render() {
     }
   }
 
+  }
+
   // Week
   $("weekList").innerHTML = W.list.map((n, i) => {
     const p = byNum[n], d = isDone(n);
-    const name = d ? `<a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
-      : `<button type="button" class="tilebtn" data-open="${n}" aria-expanded="${openNum === n}">${esc(p.name)}</button>`;
-    return `<li class="${d ? "done" : ""}${openNum === n ? " open" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span>${name} <span class="small ${p.diff}">${p.diff}</span></li>`;
+    return `<li class="${d ? "done" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span><a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></li>`;
   }).join("");
-  if (openNum && isDone(openNum)) openNum = null;
-  $("weekOpen").innerHTML = openNum ? `<div class="cards">${card(byNum[openNum], "new")}</div>` : "";
   const wl2 = weekendList(), rl2 = reviewList();
   $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3>
     <p class="small" style="margin:0 0 6px"><strong>Redo (up to 4):</strong> problems whose latest rating is 4 or 5. ${wl2.length ? esc(wl2.map(n => byNum[n].name).join(", ")) + "." : "None right now."}</p>
@@ -262,39 +310,10 @@ function renderAll() {
       const a = isDone(p.num) ? latestMap()[p.num] : null;
       return `<li class="${a ? "done" : ""}"><span class="ck">${a ? "✓" : ""}</span>
         <span><a href="${url(p)}" target="_blank" rel="noopener">${p.num}. ${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></span>
-        <span class="meta">${a ? `logic ${a.logic} · syntax ${a.syntax}` : `<button class="ghost" data-rate="${p.num}" data-kind="new">Done</button>`}</span></li>`;
+        <span class="meta">${a ? `logic ${a.logic} · syntax ${a.syntax}` : ""}</span></li>`;
     }).join("")}</ul></details>`;
   }).join("");
 }
-
-// ---------- rating dialog ----------
-const dlg = $("rate");
-let cur = null;
-function scale(el, name) {
-  el.innerHTML = [1,2,3,4,5].map(v => `<button type="button" data-v="${v}" aria-pressed="false" aria-label="${name} ${v}">${v}</button>`).join("");
-  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; cur[name] = +b.dataset.v; [...el.children].forEach(c => c.setAttribute("aria-pressed", c === b)); };
-}
-function openRate(num, kind) {
-  const p = byNum[num];
-  cur = { num, kind, logic: 0, syntax: 0 };
-  $("rateTitle").textContent = p.name;
-  $("rateSub").textContent = "1 = very easy, 5 = very hard";
-  scale($("logicScale"), "logic"); scale($("syntaxScale"), "syntax");
-  $("notes").value = "";
-  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
-}
-document.addEventListener("click", e => {
-  const t = e.target.closest("[data-open]");
-  if (t) { const n = +t.dataset.open; openNum = openNum === n ? null : n; render(); if (openNum) $("weekOpen").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
-  const b = e.target.closest("[data-rate]");
-  if (b) openRate(+b.dataset.rate, b.dataset.kind);
-});
-$("rateCancel").onclick = () => dlg.close();
-$("rateForm").onsubmit = e => {
-  if (!cur.logic || !cur.syntax) { e.preventDefault(); $("rateSub").textContent = "Please pick a number for both logic and syntax."; return; }
-  S.attempts.push({ num: cur.num, date: todayS, logic: cur.logic, syntax: cur.syntax, notes: $("notes").value.trim(), redo: cur.kind === "redo" || isDone(cur.num) });
-  save(); render();
-};
 
 // ---------- backup ----------
 $("exportBtn").onclick = () => {
