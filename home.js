@@ -70,7 +70,7 @@ function render() {
       const top = JB.ranked()[0];
       tasks.push({ html: `Send ${left > 1 ? `${left} job applications <span class="small warn">(you're ${left - 1} behind this week)</span>` : "1 job application"}
         ${top ? `<div class="small">Best open job: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a></div>` : '<div class="small">Find one and add it on the <a href="jobs.html">Jobs page</a>.</div>'}
-        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">See the top 5</a></div>` });
+        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">Or pick from the top 5 below</a></div>` });
     } else tasks.push({ done: true, html: `Job application: done (${JB.thisWeek()} of ${JB.GOAL} this week)` });
   } else {
     const all = LC.weekendList().map(n => [n, "Redo"]).concat(LC.reviewList().map(n => [n, "Memory check"]));
@@ -78,7 +78,9 @@ function render() {
       tasks.push({ done, html: `${kind}: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a>
         ${done ? "" : '<div class="small">Solve it from zero, then click "I finished it" on its card below.</div>'}` }); });
     cards = all.filter(([n]) => !LC.redoneOn(n, weekS)).map(([n, kind]) => LC.card(LC.byNum[n], kind === "Redo" ? "redo" : "review"));
-    if (JB.thisWeek() < JB.GOAL) tasks.push({ optional: true, html: `Optional: send a job application (${JB.thisWeek()} of ${JB.GOAL} this week). <a href="#top5">See the top 5</a>` });
+    if (JB.thisWeek() < JB.GOAL) { const top = JB.ranked()[0];
+      tasks.push({ optional: true, html: `Optional: send a job application (${JB.thisWeek()} of ${JB.GOAL} this week)${top ? `. Best one: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a>` : ""}
+        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">Or pick from the top 5 below</a></div>` }); }
     if (!all.length) tasks.push({ done: true, html: "Free weekend: no redos. Rest, see you Sunday." });
   }
   const leftN = tasks.filter(t => !t.done && !t.optional).length;
