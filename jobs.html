@@ -25,6 +25,14 @@
 </header>
 
 <main>
+  <section class="band">
+    <div class="wrap">
+      <h2>Open jobs to apply to <span class="small" id="todoCount"></span></h2>
+      <p class="lead">Jobs you saved and still want to send. Click "I applied" after you send one: it moves down to your applications with today's date and counts for the week.</p>
+      <div id="todoList"></div>
+    </div>
+  </section>
+
   <section class="band today">
     <div class="wrap">
       <div class="row" style="justify-content:space-between">
@@ -47,7 +55,7 @@
   <section class="band foot">
     <div class="wrap">
       <h2>Add from a file</h2>
-      <p class="lead">Adds the applications in a file to your list. Nothing already here is changed or removed.</p>
+      <p class="lead">Adds the applications and open jobs in a file to your lists. Nothing already here is changed or removed.</p>
       <div class="row">
         <label class="btn ghost" for="jobImport">Choose a file</label>
         <input type="file" id="jobImport" accept="application/json,.json" hidden>

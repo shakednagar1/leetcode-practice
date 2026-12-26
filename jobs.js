@@ -19,6 +19,7 @@ const weekS = iso(addDays(today, -dow));
 let J;
 try { J = JSON.parse(localStorage.getItem(JKEY)) || { apps: [] }; } catch (e) { J = { apps: [] }; }
 if (!Array.isArray(J.apps)) J.apps = [];
+if (!Array.isArray(J.todo)) J.todo = [];   // open jobs you still want to apply to
 const save = () => { try { localStorage.setItem(JKEY, JSON.stringify(J)); } catch (e) {} };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -56,9 +57,12 @@ document.body.insertAdjacentHTML("beforeend", `
   </form>
 </dialog>`);
 const dlg = $("jobDlg");
-function openForm() {
-  ["jCompany", "jRole", "jLink", "jNotes"].forEach(id => $(id).value = "");
-  $("jSource").selectedIndex = 0;
+let fromTodo = null;   // the open job this form came from, if any
+function openForm(t) {
+  fromTodo = t ? t.id : null;
+  $("jCompany").value = t ? t.company : ""; $("jRole").value = t ? t.role : "";
+  $("jLink").value = t ? t.link || "" : ""; $("jNotes").value = "";
+  $("jSource").value = t && SOURCES.includes(t.source) ? t.source : SOURCES[0];
   $("jobSub").textContent = `Saved with today's date (${nice(todayS)}).`;
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   $("jCompany").focus();
@@ -69,9 +73,14 @@ $("jobForm").onsubmit = e => {
   if (!company || !role) { e.preventDefault(); $("jobSub").textContent = "Please fill in the company and the job title."; return; }
   J.apps.push({ id: Date.now(), date: todayS, company, role, link: safeUrl($("jLink").value.trim()),
                 source: $("jSource").value, notes: $("jNotes").value.trim(), status: "Applied" });
+  if (fromTodo) J.todo = J.todo.filter(t => t.id !== fromTodo);
+  fromTodo = null;
   save(); renderAll();
 };
-document.addEventListener("click", e => { if (e.target.closest("[data-applied]")) openForm(); });
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-applied]"); if (!a) return;
+  openForm(a.dataset.applied ? J.todo.find(t => t.id === +a.dataset.applied) : null);
+});
 
 // ---------- main page box ----------
 function renderBox() {
@@ -83,12 +92,37 @@ function renderBox() {
   el.innerHTML = `<div class="jobbox ${left > 0 ? "" : "ok"}">
     <div><h3>Job application today</h3>
       <p class="small" style="margin:0">${msg} <strong>${n} of ${GOAL} this week.</strong> <a href="jobs.html">See all applications</a></p>
+      ${J.todo.length && left > 0 ? `<p class="small" style="margin:4px 0 0">Next on your list: <strong>${esc(J.todo[0].company)}</strong>, ${esc(J.todo[0].role)}. ${J.todo.length} open job${J.todo.length > 1 ? "s" : ""} waiting on the <a href="jobs.html">jobs page</a>.</p>` : ""}
       <div class="dots" aria-hidden="true">${Array.from({ length: GOAL }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</div></div>
     <button type="button" data-applied>I applied</button></div>`;
 }
 
 // ---------- jobs page ----------
+function renderTodo() {
+  const el = $("todoList"); if (!el) return;
+  $("todoCount").textContent = J.todo.length ? `(${J.todo.length})` : "";
+  if (!J.todo.length) { el.innerHTML = '<p class="empty">No open jobs saved. Add some from a file below.</p>'; return; }
+  el.innerHTML = `<div class="tablewrap"><table class="jobs">
+    <thead><tr><th>Company</th><th>Job</th><th>Where</th><th>Good to know</th><th>Checked</th><th></th></tr></thead>
+    <tbody>${J.todo.map(t => `<tr>
+      <td><strong>${esc(t.company)}</strong></td>
+      <td>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.role)}</a>` : esc(t.role)}</td>
+      <td>${esc(t.location || "")}</td>
+      <td class="small">${esc(t.notes || "")}</td>
+      <td class="small">${t.checked ? (t.checked === "unknown" ? "Couldn't check, open the link" : "Open on " + nice(t.checked)) : ""}</td>
+      <td><div class="row" style="flex-wrap:nowrap"><button type="button" class="mini" data-applied="${t.id}">I applied</button>
+        <button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></div></td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+document.addEventListener("click", e => {
+  const d = e.target.closest("[data-deltodo]"); if (!d) return;
+  if (d.dataset.sure) { J.todo = J.todo.filter(x => x.id !== +d.dataset.deltodo); save(); renderAll(); return; }
+  d.dataset.sure = "1"; d.textContent = "Sure?";
+  setTimeout(() => { if (d.isConnected) { delete d.dataset.sure; d.textContent = "Remove"; } }, 3000);
+});
+
 function renderPage() {
+  renderTodo();
   const el = $("jobList"); if (!el) return;
   $("jobWeek").textContent = `${thisWeek()} of ${GOAL} this week`;
   $("jobTotal").textContent = `${J.apps.length} application${J.apps.length === 1 ? "" : "s"} in total`;
@@ -132,8 +166,10 @@ document.addEventListener("change", async e => {
   const msg = $("jobImportMsg");
   try {
     const d = JSON.parse(await f.text());
-    const list = Array.isArray(d.apps) ? d.apps : d.jobs && Array.isArray(d.jobs.apps) ? d.jobs.apps : null;
-    if (!list) throw 0;
+    const src = d.jobs && typeof d.jobs === "object" ? d.jobs : d;
+    const list = Array.isArray(src.apps) ? src.apps : [];
+    const todo = Array.isArray(src.todo) ? src.todo : [];
+    if (!Array.isArray(src.apps) && !Array.isArray(src.todo)) throw 0;
     const key = a => `${a.date}|${a.company}|${a.role}`.toLowerCase();
     const have = new Set(J.apps.map(key));
     let added = 0;
@@ -143,13 +179,26 @@ document.addEventListener("change", async e => {
                     source: String(a.source || "Other"), notes: String(a.notes || ""), status: STATUSES.includes(a.status) ? a.status : "Applied" });
       have.add(key(a)); added++;
     });
+    const tkey = t => `${t.company}|${t.role}`.toLowerCase();
+    const haveT = new Set(J.todo.map(tkey).concat(J.apps.map(tkey)));
+    let addedT = 0;
+    todo.forEach((t, i) => {
+      if (!t || !t.company || !t.role || haveT.has(tkey(t))) return;
+      J.todo.push({ id: Date.now() + 1000 + i, company: String(t.company), role: String(t.role), link: safeUrl(t.link),
+                    location: String(t.location || ""), source: String(t.source || ""), notes: String(t.notes || ""),
+                    checked: /^\d{4}-\d{2}-\d{2}$|^unknown$/.test(t.checked || "") ? t.checked : "" });
+      haveT.add(tkey(t)); addedT++;
+    });
     save(); renderAll();
-    msg.textContent = added ? `Added ${added} application${added > 1 ? "s" : ""}.` : "Nothing new in that file.";
+    const parts = [];
+    if (added) parts.push(`${added} application${added > 1 ? "s" : ""}`);
+    if (addedT) parts.push(`${addedT} open job${addedT > 1 ? "s" : ""}`);
+    msg.textContent = parts.length ? `Added ${parts.join(" and ")}.` : "Nothing new in that file.";
   } catch (err) { msg.textContent = "That file doesn't have applications in it."; }
   e.target.value = "";
 });
 
 function renderAll() { renderBox(); renderPage(); }
-window.JOBS = { key: JKEY, get: () => J, set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [] }; save(); } };
+window.JOBS = { key: JKEY, get: () => J, set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); } };
 renderAll();
 }
