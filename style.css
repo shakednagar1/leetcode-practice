@@ -86,3 +86,7 @@ label{font-weight:600}
 .topic>summary h3::after{content:"+";color:var(--blue)}
 .topic[open]>summary h3::after{content:"−"}
 .topic h3 span{margin-left:auto}
+.tilebtn{all:unset;cursor:pointer;color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.tilebtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.week li.open{outline:2px solid var(--blue)}
+#weekOpen .cards{margin-top:16px}

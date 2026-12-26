@@ -120,6 +120,7 @@ function card(p, kind) {
   </article>`;
 }
 
+let openNum = null;   // week tile opened by click
 function render() {
   const doneN = P.filter(p => isDone(p.num)).length;
   $("dateline").textContent = `${DAYS[dow]}, ${today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
@@ -158,8 +159,12 @@ function render() {
   // Week
   $("weekList").innerHTML = W.list.map((n, i) => {
     const p = byNum[n], d = isDone(n);
-    return `<li class="${d ? "done" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span><a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a> <span class="small ${p.diff}">${p.diff}</span></li>`;
+    const name = d ? `<a href="${url(p)}" target="_blank" rel="noopener">${esc(p.name)}</a>`
+      : `<button type="button" class="tilebtn" data-open="${n}" aria-expanded="${openNum === n}">${esc(p.name)}</button>`;
+    return `<li class="${d ? "done" : ""}${openNum === n ? " open" : ""}"><span class="day">${DAYS[plannedDay(i)]}${d ? " · done" : ""}</span>${name} <span class="small ${p.diff}">${p.diff}</span></li>`;
   }).join("");
+  if (openNum && isDone(openNum)) openNum = null;
+  $("weekOpen").innerHTML = openNum ? `<div class="cards">${card(byNum[openNum], "new")}</div>` : "";
   const wl2 = weekendList(), rl2 = reviewList();
   $("weekendBox").innerHTML = `<div class="weekend"><h3>Friday and Saturday: redo days</h3>
     <p class="small" style="margin:0 0 6px"><strong>Redo (up to 4):</strong> problems whose latest rating is 4 or 5. ${wl2.length ? esc(wl2.map(n => byNum[n].name).join(", ")) + "." : "None right now."}</p>
@@ -246,6 +251,8 @@ function openRate(num, kind) {
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
 }
 document.addEventListener("click", e => {
+  const t = e.target.closest("[data-open]");
+  if (t) { const n = +t.dataset.open; openNum = openNum === n ? null : n; render(); if (openNum) $("weekOpen").scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
   const b = e.target.closest("[data-rate]");
   if (b) openRate(+b.dataset.rate, b.dataset.kind);
 });
