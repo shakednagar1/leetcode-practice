@@ -265,7 +265,7 @@ $("rateForm").onsubmit = e => {
 
 // ---------- backup ----------
 $("exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(Object.assign({}, S, { jobs: window.JOBS ? window.JOBS.get() : undefined }), null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = `leetcode-backup-${todayS}.json`; a.click();
   $("backupMsg").textContent = "Backup downloaded.";
@@ -276,6 +276,7 @@ $("importFile").onchange = async e => {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.attempts)) throw 0;
     S = { attempts: d.attempts, weeks: d.weeks || {}, weekends: d.weekends || {}, weekends2: d.weekends2 || {}, reviews: d.reviews || {} };
+    if (d.jobs && window.JOBS) window.JOBS.set(d.jobs);
     save(); location.reload();
   } catch (err) { $("backupMsg").textContent = "That file is not a backup from this site."; }
 };

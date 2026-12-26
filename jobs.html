@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job applications</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Job applications</h1>
+      <p class="sub" id="jobTotal"></p>
+    </div>
+    <nav class="links">
+      <a href="index.html">LeetCode practice</a>
+    </nav>
+  </div>
+  <div class="wrap prog">
+    <p id="jobWeek"></p>
+  </div>
+</header>
+
+<main>
+  <section class="band today">
+    <div class="wrap">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Every application</h2>
+        <button type="button" data-applied>I applied</button>
+      </div>
+      <p class="lead" style="margin-top:8px">5 a week, one a day from Sunday to Thursday. Doing one early counts. Change the status when you hear back.</p>
+      <div id="jobList"></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Week by week</h2>
+      <p class="lead">A check means you sent 5 that week.</p>
+      <ol id="jobWeeks" class="week"></ol>
+    </div>
+  </section>
+
+  <section class="band foot">
+    <div class="wrap">
+      <p class="small" style="margin:0">Saved only in this browser, never on GitHub. The backup button on the LeetCode page saves your applications too.</p>
+    </div>
+  </section>
+</main>
+
+<script src="jobs.js"></script>
+</body>
+</html>

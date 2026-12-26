@@ -90,3 +90,19 @@ label{font-weight:600}
 .tilebtn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .week li.open{outline:2px solid var(--blue)}
 #weekOpen .cards{margin-top:16px}
+.jobbox{margin-top:24px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;background:var(--card);border:2px solid var(--blue);border-radius:14px;padding:18px 22px}
+.jobbox.ok{border-color:var(--line)}
+.jobbox h3{font-size:20px;margin-bottom:4px}
+.dots{display:flex;gap:6px;margin-top:8px}.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--blue)}.dots i.on{background:var(--blue)}
+input,select{font:16px Inter,system-ui,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table.jobs{border-collapse:collapse;width:100%;font-size:15px}
+.jobs th,.jobs td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.jobs th{font-size:13px;color:var(--mute);font-weight:600}
+.jobs tr:last-child td{border-bottom:0}
+.jobs select{min-height:36px;width:auto;font-size:14px}
+.st.Interview{border-color:var(--med)}.st.Offer{border-color:var(--easy)}.st.Rejected{border-color:var(--hard)}
+button.mini{min-height:34px;padding:0 10px;font-size:14px}
+#jobWeeks li b{font:600 22px Spectral,Georgia,serif}
+#jobWeeks li.hit{border-color:var(--easy)}
