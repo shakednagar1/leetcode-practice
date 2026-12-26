@@ -80,7 +80,7 @@ function render() {
     cards = all.filter(([n]) => !LC.redoneOn(n, weekS)).map(([n, kind]) => LC.card(LC.byNum[n], kind === "Redo" ? "redo" : "review"));
     if (JB.thisWeek() < JB.GOAL) { const top = JB.ranked()[0];
       tasks.push({ optional: true, html: `Optional: send a job application (${JB.thisWeek()} of ${JB.GOAL} this week)${top ? `. Best one: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a>` : ""}
-        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">Or pick from the top 5 below</a></div>` }); }
+        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button>${top ? '<a class="small" href="#top5">Or pick from the top 5 below</a>' : ""}</div>` }); }
     if (!all.length) tasks.push({ done: true, html: "Free weekend: no redos. Rest, see you Sunday." });
   }
   const leftN = tasks.filter(t => !t.done && !t.optional).length;
@@ -107,7 +107,9 @@ function render() {
     <ol class="top5">${top.map(t => `<li><div><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
       <div class="small">${esc(t.location || "")}${t.checked === "unknown" ? ' · <span class="warn">couldn\'t check if it\'s open</span>' : ""}</div>
       <div class="small">Learn ${JB.stars(t.learn)} Location ${JB.stars(t.loc)}</div></div>
-      <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ol>` : "";
+      <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ol>`
+    : `<h3 style="margin-top:28px">Top 5 jobs to apply to</h3>
+    <p class="empty">No jobs saved in this browser yet. Go to the <a href="jobs.html#jobImport">Jobs page</a>, scroll to "Add from a file" and pick my-applications.json from Documents\\projects. Then your top 5 shows up here.</p>`;
 
   // this week
   $("days").innerHTML = DAYS.map((name, i) => {
