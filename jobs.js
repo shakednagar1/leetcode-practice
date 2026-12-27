@@ -61,7 +61,9 @@ document.body.insertAdjacentHTML("beforeend", `
     <label for="jSource">Where did you find it?</label>
     <select id="jSource">${SOURCES.map(s => `<option>${s}</option>`).join("")}</select>
     <label for="jResume">Which resume did you send?</label>
-    <input id="jResume" autocomplete="off" list="jResumes" placeholder="e.g. Shaked_Nagar_Resume_Mobileye_REM.docx">
+    <div class="row" style="flex-wrap:nowrap"><input id="jResume" autocomplete="off" list="jResumes" placeholder="e.g. Mobileye Deep Learning / Shaked_Nagar_CV.pdf" style="flex:1">
+      <button type="button" class="ghost mini" id="jResumePick">Choose file</button><input type="file" id="jResumeFile" hidden></div>
+    <p class="small" style="margin:4px 0 0">Choosing a file only copies its name here. The file itself stays on your computer.</p>
     <datalist id="jResumes"></datalist>
     <label for="jText">Paste the job text <span class="small">(so you have it even after the page is gone)</span></label>
     <textarea id="jText" rows="4" placeholder="Copy the job description from the job page and paste it here"></textarea>
@@ -78,16 +80,18 @@ let fromTodo = null;   // the open job this form came from, if any
 function openForm(t) {
   fromTodo = t ? t.id : null;
   $("jCompany").value = t ? t.company : ""; $("jRole").value = t ? t.role : "";
-  $("jLink").value = t ? t.link || "" : ""; $("jResume").value = t ? t.resume || "" : "";
+  $("jLink").value = t ? t.link || "" : ""; $("jResume").value = "";
   $("jText").value = ""; $("jNotes").value = "";
   $("jSource").value = t && SOURCES.includes(t.source) ? t.source : SOURCES[0];
-  const names = [...new Set(J.todo.concat(J.apps).map(x => x.resume).filter(Boolean))];
+  const names = [...new Set(J.apps.map(x => x.resume).filter(Boolean))];
   $("jResumes").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
   $("jobSub").textContent = `Saved with today's date (${nice(todayS)}).`;
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   $("jCompany").focus();
 }
 $("jobCancel").onclick = () => dlg.close();
+$("jResumePick").onclick = () => $("jResumeFile").click();
+$("jResumeFile").onchange = e => { const f = e.target.files[0]; if (f) $("jResume").value = f.name; e.target.value = ""; };
 $("jobForm").onsubmit = e => {
   const company = $("jCompany").value.trim(), role = $("jRole").value.trim();
   if (!company || !role) { e.preventDefault(); $("jobSub").textContent = "Please fill in the company and the job title."; return; }
