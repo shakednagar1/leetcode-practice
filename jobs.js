@@ -5,7 +5,7 @@ const JKEY = "job-apps-v1";
 const GOAL = 5;                       // one a day, Sunday to Thursday
 const STATUSES = ["Applied", "Interview", "Rejected", "Offer", "No answer"];
 const ANSWERED = ["Interview", "Rejected", "Offer"];
-const SOURCES = ["LinkedIn", "Company site", "A friend", "Job board", "University", "Other"];
+const SOURCES = ["LinkedIn", "Company site", "A friend", "WhatsApp group", "Job board", "University", "Other"];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
