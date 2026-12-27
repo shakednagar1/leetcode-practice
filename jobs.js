@@ -62,8 +62,8 @@ document.body.insertAdjacentHTML("beforeend", `
     <select id="jSource">${SOURCES.map(s => `<option>${s}</option>`).join("")}</select>
     <label for="jResume">Which resume did you send?</label>
     <div class="row" style="flex-wrap:nowrap"><input id="jResume" autocomplete="off" list="jResumes" placeholder="e.g. Mobileye Deep Learning / Shaked_Nagar_CV.pdf" style="flex:1">
-      <button type="button" class="ghost mini" id="jResumePick">Choose file</button><input type="file" id="jResumeFile" hidden></div>
-    <p class="small" style="margin:4px 0 0">Choosing a file only copies its name here. The file itself stays on your computer.</p>
+      <button type="button" class="ghost mini" id="jResumePick">Choose the job's folder</button><input type="file" id="jResumeFile" webkitdirectory hidden></div>
+    <p class="small" style="margin:4px 0 0">Pick the job's folder (like "Mobileye Deep Learning"). Only the folder and file names are copied here. If Chrome asks to "upload" the files, nothing leaves your computer: the site never sends them anywhere.</p>
     <datalist id="jResumes"></datalist>
     <label for="jText">Paste the job text <span class="small">(so you have it even after the page is gone)</span></label>
     <textarea id="jText" rows="4" placeholder="Copy the job description from the job page and paste it here"></textarea>
@@ -91,7 +91,11 @@ function openForm(t) {
 }
 $("jobCancel").onclick = () => dlg.close();
 $("jResumePick").onclick = () => $("jResumeFile").click();
-$("jResumeFile").onchange = e => { const f = e.target.files[0]; if (f) $("jResume").value = f.name; e.target.value = ""; };
+$("jResumeFile").onchange = e => {
+  const files = [...e.target.files], f = files.find(x => /\.(pdf|docx?)$/i.test(x.name)) || files[0];
+  if (f) { const parts = (f.webkitRelativePath || f.name).split("/"); $("jResume").value = parts.length > 1 ? `${parts[parts.length - 2]} / ${f.name}` : f.name; }
+  e.target.value = "";
+};
 $("jobForm").onsubmit = e => {
   const company = $("jCompany").value.trim(), role = $("jRole").value.trim();
   if (!company || !role) { e.preventDefault(); $("jobSub").textContent = "Please fill in the company and the job title."; return; }
