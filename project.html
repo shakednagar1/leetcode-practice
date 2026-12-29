@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1798559250">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Project</h1>
+      <p class="sub" id="pjHead"></p>
+    </div>
+    <nav class="links">
+      <a href="index.html">Today</a>
+      <a href="leetcode.html">LeetCode</a>
+      <a href="jobs.html">Jobs</a>
+      <a href="project.html" aria-current="page">Project</a>
+    </nav>
+  </div>
+  <div class="wrap prog">
+    <div class="bar"><span id="pjBar"></span></div>
+    <p id="pjProg"></p>
+  </div>
+</header>
+
+<main>
+  <section class="band today">
+    <div class="wrap">
+      <h2>Next tasks</h2>
+      <p class="lead">The most urgent one is your project mission on the Today page. Change the urgency, fix the wording, or move tasks up and down. When you finish one, write what you learned and add the next steps.</p>
+      <ul class="pjlist" id="pjOpen"></ul>
+      <form id="pjAdd" class="pjadd">
+        <h3>Add next tasks</h3>
+        <input id="pjA1" autocomplete="off" placeholder="1." aria-label="New task 1">
+        <input id="pjA2" autocomplete="off" placeholder="2." aria-label="New task 2">
+        <input id="pjA3" autocomplete="off" placeholder="3." aria-label="New task 3">
+        <div class="row">
+          <label for="pjAU">Urgency</label>
+          <select id="pjAU"><option value="3">Urgent</option><option value="2" selected>Soon</option><option value="1">Later</option></select>
+          <button type="submit">Add</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Done, and what you learned</h2>
+      <p class="lead">Read these before an interview. They're the story of how you built it.</p>
+      <ul class="pjlist done" id="pjDone"></ul>
+    </div>
+  </section>
+
+  <section class="band foot">
+    <div class="wrap">
+      <h2>The project</h2>
+      <p class="lead">Fill these in once you've decided.</p>
+      <form id="pjInfo" class="pjadd">
+        <label for="pjName">Project name</label>
+        <input id="pjName" autocomplete="off" placeholder="e.g. GPS traces to a road map">
+        <label for="pjRepo">GitHub repo</label>
+        <input id="pjRepo" type="url" autocomplete="off" placeholder="https://github.com/shakednagar1/...">
+        <p id="pjRepoLink" class="small"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script src="jobs.js?v=1798559250"></script>
+<script src="project.js?v=1798559250"></script>
+</body>
+</html>

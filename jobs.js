@@ -2,7 +2,8 @@
 // Saved only in this browser, under its own key, so it never mixes with the LeetCode data.
 {
 const JKEY = "job-apps-v1";
-const GOAL = 5;                       // one a day, Sunday to Thursday
+const GOAL = 10;                      // two a day, Sunday to Thursday
+const PER_DAY = 2;
 const STATUSES = ["Applied", "Interview", "Rejected", "Offer", "No answer"];
 const ANSWERED = ["Interview", "Rejected", "Offer"];
 const SOURCES = ["LinkedIn", "Company site", "A friend", "WhatsApp group", "Job board", "University", "Other"];
@@ -33,9 +34,20 @@ const clamp = n => Math.max(1, Math.min(5, Math.round(+n) || 0)) || 0;
 const thisWeek = () => J.apps.filter(a => weekStartOf(a.date) === weekS).length;
 const appsBy = (weekStart, dayS) => J.apps.filter(a => weekStartOf(a.date) === weekStart && a.date <= dayS).length;
 // Same rule as LeetCode: 1 a day Sunday to Thursday, doing one early counts.
+// The 2-a-day rule started on a set day (saved with the Today page's data). Days before it needed 1 a day.
+let RULES2 = todayS;
+try { const H = JSON.parse(localStorage.getItem("today-v1")) || {};
+  if (!H.rules2) { H.rules2 = todayS; localStorage.setItem("today-v1", JSON.stringify(H)); }
+  RULES2 = H.rules2; } catch (e) {}
+// how many applications a week needs by day d (0 = Sunday) of the week that starts on wS
+function needBy(d, wS = weekS) {
+  let n = 0;
+  for (let i = 0; i <= Math.min(d, 4); i++) n += iso(addDays(parse(wS), i)) < RULES2 ? 1 : PER_DAY;
+  return Math.min(GOAL, n);
+}
 function leftToday() {
   if (dow >= 5) return 0;
-  return Math.max(0, Math.min(GOAL, dow + 1) - thisWeek());
+  return Math.max(0, needBy(dow) - thisWeek());
 }
 
 // ---------- ranking: learn and grow counts double, then location ----------
@@ -43,6 +55,18 @@ const score = t => (t.learn || 0) * 2 + (t.loc || 0);
 function ranked() {
   return [...J.todo].sort((a, b) =>
     (a.checked === "unknown") - (b.checked === "unknown") || score(b) - score(a) || (b.learn || 0) - (a.learn || 0));
+}
+// a good match: decent learning AND a decent location. The rest are shown only when the good ones run out.
+const isGood = t => (t.learn || 0) >= 3 && (t.loc || 0) >= 3 && t.checked !== "unknown";
+const goodLeft = () => J.todo.filter(isGood).length;
+// running low: fewer good jobs than 2 days of applications
+const lowStock = () => goodLeft() < PER_DAY * 2;
+function markLow() {
+  document.querySelectorAll('.links a[href="jobs.html"]').forEach(a => {
+    const d = a.querySelector(".dot");
+    if (lowStock() && !d) a.insertAdjacentHTML("beforeend", '<span class="dot" title="Running low on good jobs. Add more."></span>');
+    if (!lowStock() && d) d.remove();
+  });
 }
 const stars = n => n ? `<span class="stars" aria-label="${n} of 5">${"●".repeat(n)}<span>${"●".repeat(5 - n)}</span></span>` : "";
 
@@ -132,7 +156,8 @@ const todoTable = rows => `<div class="tablewrap"><table class="jobs">
 function renderTodo() {
   const el = $("todoList"); if (!el) return;
   $("todoCount").textContent = J.todo.length ? `(${J.todo.length})` : "";
-  el.innerHTML = J.todo.length ? todoTable(ranked()) : '<p class="empty">No open jobs saved. Add some from a file at the bottom of the page.</p>';
+  const low = lowStock() ? `<p class="lowstock"><span class="dot"></span> Running low: ${goodLeft()} good job${goodLeft() === 1 ? "" : "s"} left (good means learn 3+ and location 3+). Find more and add them, or ask Claude to search.</p>` : "";
+  el.innerHTML = low + (J.todo.length ? todoTable(ranked()) : '<p class="empty">No open jobs saved. Add some from a file at the bottom of the page.</p>');
 }
 document.addEventListener("click", e => {
   const d = e.target.closest("[data-deltodo]"); if (!d) return;
@@ -162,7 +187,7 @@ function renderStats() {
       <div><b style="color:var(--easy)">${count("Interview") + count("Offer")}</b>interviews and offers</div>
       <div><b>${count("Rejected")}</b>rejections</div>
       <div><b>${avgWait === null ? "-" : avgWait}</b>days to an answer, on average</div>
-      <div><b>${hit}</b>week${hit === 1 ? "" : "s"} with 5 sent</div>
+      <div><b>${hit}</b>week${hit === 1 ? "" : "s"} with ${GOAL} sent</div>
     </div>
     <div class="grid">
       <div><h3>Where your answers come from</h3>${Object.entries(bySource).sort((a, b) => b[1].n - a[1].n).map(([s, v]) => `
@@ -255,9 +280,9 @@ document.addEventListener("change", async e => {
 });
 
 const listeners = [];
-function renderAll() { renderPage(); listeners.forEach(f => f()); }
+function renderAll() { renderPage(); markLow(); listeners.forEach(f => f()); }
 window.JOBS = {
-  stars, esc, key: JKEY, GOAL, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
+  stars, esc, key: JKEY, GOAL, PER_DAY, needBy, isGood, goodLeft, lowStock, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
   onChange: f => listeners.push(f),
   set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); }
 };

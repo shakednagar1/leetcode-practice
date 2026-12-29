@@ -49,14 +49,19 @@ function ensureWeek() {
 const W = ensureWeek();
 function plannedDay(idx) { return Math.min(4, W.startDow + Math.floor(idx / 2)); }
 
+// Required: 1 problem a day, Sunday to Thursday (doing one early counts). The week's list still has 2 a day,
+// so the second one each day is optional.
+const PER_DAY = 1;
+const requiredBy = d => Math.min(W.list.length, PER_DAY * Math.max(0, d - W.startDow + 1));
 function todayList() {
-  if (isWeekend) return [];
+  if (isWeekend) return { todo: [], doneToday: [], optional: null };
   const doneCount = W.list.filter(isDone).length;
-  const required = 2 * (dow - W.startDow + 1);
-  const left = Math.max(0, Math.min(2, required - doneCount));
+  const left = Math.max(0, Math.min(PER_DAY, requiredBy(dow) - doneCount));
   const doneToday = S.attempts.filter(a => !a.redo && a.date === todayS && W.list.includes(a.num)).map(a => a.num);
-  const todo = W.list.filter(n => !isDone(n)).slice(0, left);
-  return { todo, doneToday };
+  const notDone = W.list.filter(n => !isDone(n));
+  const todo = notDone.slice(0, left);
+  const optional = notDone[left] || null;
+  return { todo, doneToday, optional };
 }
 
 function weekendList() {
@@ -101,7 +106,7 @@ function reviewList() {
 }
 
 // shared with the Momentum page (index.html), which loads this file without the LeetCode page's parts
-window.LC = { S: () => S, P, byNum, W, todayList, weekendList, reviewList, isDone, redoneOn, firstAttempt, latestMap, plannedDay,
+window.LC = { S: () => S, P, byNum, W, PER_DAY, todayList, weekendList, reviewList, isDone, redoneOn, firstAttempt, latestMap, plannedDay,
               url: p => `https://leetcode.com/problems/${p.slug}/`, today, todayS, dow, weekS, isWeekend, save: () => save() };
 // ---------- problem card + rating dialog (used by the Today page) ----------
 {
@@ -186,7 +191,7 @@ function render() {
     const { todo, doneToday } = todayList();
     $("todayTitle").textContent = "Today";
     if (todo.length === 0) {
-      const ahead = W.list.filter(isDone).length - 2 * (dow - W.startDow + 1);
+      const ahead = W.list.filter(isDone).length - requiredBy(dow);
       $("todayLead").textContent = "";
       $("todayList").innerHTML = `<div class="donebig"><strong>Done for today.</strong>${ahead > 0 ? `You are ${ahead} ahead this week. ` : ""}${W.list.every(isDone) ? "You finished the whole week. " : ""}See you tomorrow.</div>`;
       document.title = "Done for today - LeetCode practice";
@@ -237,16 +242,16 @@ function renderProgress() {
   const keys = Object.keys(weeks).sort().slice(-10);
   const max = Math.max(10, ...keys.map(k => weeks[k].n + weeks[k].r));
   const doneW = W.list.filter(isDone).length;
-  const need = isWeekend ? W.list.length : Math.min(W.list.length, 2 * (dow - W.startDow + 1));
+  const need = isWeekend ? PER_DAY * (5 - W.startDow) : requiredBy(dow);
   const diff = doneW - need;
   const left = 150 - P.filter(p => isDone(p.num)).length;
-  const weeksLeft = Math.ceil(left / 10);
+  const weeksLeft = Math.ceil(left / 5);
   $("progress").innerHTML = `
     <div class="big">
       <div class="accent"><b>${firsts.length}</b>problems solved</div>
       <div><b>${redos.length}</b>redos done</div>
       <div><b style="color:${diff < 0 ? "var(--hard)" : "var(--easy)"}">${diff > 0 ? "+" + diff : diff}</b>${diff < 0 ? "behind" : diff > 0 ? "ahead" : "on track"} this week</div>
-      <div><b>${weeksLeft}</b>weeks to finish all 150 at 10 a week</div>
+      <div><b>${weeksLeft}</b>weeks to finish all 150 at 5 a week (fewer if you do the optional ones)</div>
     </div>
     <h3>Problems per week</h3>
     <p class="key">Last 10 weeks<i style="background:var(--blue)"></i>New<i style="background:var(--med)"></i>Redo</p>

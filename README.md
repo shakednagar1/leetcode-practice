@@ -27,6 +27,7 @@ A small web app I built for myself to stay consistent: **2 LeetCode problems a d
 - `index.html` **Today**: the to-do list, this week, and the streak.
 - `leetcode.html` **LeetCode**: progress over time, stats, all 150 NeetCode problems, backup.
 - `jobs.html` **Jobs**: open jobs, applications and their status, stats, import.
+- `project.html` **Project**: my own task list for the project I am building, with urgency, progress and a note on what I learned from each step.
 
 ## Personal setup (Windows)
 ### Open it when the computer starts

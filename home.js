@@ -1,6 +1,6 @@
 // The Today page: what to do today, this week, and the streak.
 {
-const LC = window.LC, JB = window.JOBS;
+const LC = window.LC, JB = window.JOBS, PJ = window.PJ;
 const HKEY = "today-v1";
 const GOALS = [3, 7, 14, 30, 60, 100, 150, 200, 365];
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
@@ -13,7 +13,9 @@ const { today, todayS, dow, weekS } = LC;
 
 let H;
 try { H = JSON.parse(localStorage.getItem(HKEY)) || {}; } catch (e) { H = {}; }
-if (!H.start) { H.start = todayS; try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch (e) {} }   // the streak counts from the first day you opened this page
+if (!H.start) H.start = todayS;   // the streak counts from the first day you opened this page
+if (!H.rules2) H.rules2 = todayS;  // from this day: 1 LeetCode, 1 project task and 2 applications a day (before it: 2 LeetCode, 1 application)
+try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch (e) {}
 
 // ---------- did a day count? ----------
 function dayOK(dS) {
@@ -21,8 +23,9 @@ function dayOK(dS) {
   if (dw <= 4) {
     const W = S.weeks[wS]; if (!W) return false;
     const doneBy = W.list.filter(n => { const a = S.attempts.find(x => x.num === n && !x.redo); return a && a.date <= dS; }).length;
-    const need = Math.min(W.list.length, 2 * Math.max(0, dw - W.startDow + 1));
-    return doneBy >= need && JB.appsBy(wS, dS) >= Math.min(JB.GOAL, dw + 1);
+    const days = Math.max(0, dw - W.startDow + 1);
+    if (dS < H.rules2) return doneBy >= Math.min(W.list.length, 2 * days) && JB.appsBy(wS, dS) >= Math.min(5, dw + 1);
+    return doneBy >= Math.min(W.list.length, LC.PER_DAY * days) && JB.appsBy(wS, dS) >= JB.needBy(dw, wS) && PJ.workedOn(dS);
   }
   const list = ((S.weekends2 || {})[wS] || []).concat((S.reviews || {})[wS] || []);
   if (!list.length) return true;
@@ -36,6 +39,33 @@ function streak() {
   let best = 0, run = 0;
   for (let x = parse(H.start); iso(x) <= todayS; x = addDays(x, 1)) { run = dayOK(iso(x)) ? run + 1 : 0; best = Math.max(best, run); }
   return { c, best: Math.max(best, c) };
+}
+
+// ---------- today's project task ----------
+function projectTask() {
+  const t = PJ.next();
+  const doneToday = PJ.get().tasks.filter(x => x.done === todayS);
+  if (doneToday.length && (!t || !PJ.workedToday(t)))
+    return { done: true, html: `Project: <strong>${esc(doneToday[0].title)}</strong> done${t ? `. Next up: ${esc(t.title)}` : ""} · <a href="project.html">Project page</a>` };
+  if (!t) return PJ.workedOn(todayS) ? { done: true, html: 'Project: you added tasks today · <a href="project.html">Project page</a>' }
+    : { html: `Project: <a href="project.html"><strong>Add your next project tasks</strong></a><div class="small">Your list is empty. Write the next 1–3 steps.</div>` };
+  if (PJ.workedToday(t)) return { done: true, html: `Project: worked on <strong>${esc(t.title)}</strong> today · <a href="project.html">Project page</a>` };
+  return { html: `Project: <strong>${esc(t.title)}</strong> <span class="small">${PJ.URG[t.urg]}</span>
+    <div class="small">Stuck or not sure where to start? Ask Claude in the chat.</div>
+    <div class="row" style="margin-top:6px"><button type="button" class="mini" data-pjdone="${t.id}">I did it</button>
+    <button type="button" class="ghost mini" data-pjwork="${t.id}">Worked on it, not done yet</button></div>` };
+}
+// ---------- today's job applications ----------
+function jobTask(left) {
+  if (left <= 0) return { done: true, html: `Job applications: done (${JB.thisWeek()} of ${JB.GOAL} this week)` };
+  const list = JB.ranked().slice(0, left);
+  const behind = left - JB.PER_DAY;
+  const low = JB.lowStock() ? `<div class="small"><span class="dot" style="margin:0 4px 0 0;vertical-align:middle"></span><a href="jobs.html">Running low on good jobs.</a> Add more, or ask Claude to search.</div>` : "";
+  return { html: `Send ${left} job application${left > 1 ? "s" : ""}${behind > 0 ? ` <span class="small warn">(you're ${behind} behind this week)</span>` : ""}
+    ${list.length ? `<ul class="jobpick">${list.map(t => `<li><span><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
+      ${JB.isGood(t) ? "" : ' <span class="tag weak">weaker match</span>'}</span>
+      <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ul>` : '<div class="small">No open jobs saved. Add some on the <a href="jobs.html">Jobs page</a>.</div>'}
+    ${low}` };
 }
 
 function render() {
@@ -58,29 +88,27 @@ function render() {
   const tasks = [];
   let cards = [];
   if (!LC.isWeekend) {
-    const { todo, doneToday } = LC.todayList();
+    const { todo, doneToday, optional } = LC.todayList();
     doneToday.forEach(n => tasks.push({ done: true, html: `LeetCode: <strong>${esc(LC.byNum[n].name)}</strong>` }));
     todo.forEach(n => { const p = LC.byNum[n];
       tasks.push({ html: `LeetCode: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a> <span class="small ${p.diff}">${p.diff}</span>
         <div class="small">Open its card below, solve it, then click "I finished it" to rate it.</div>` }); });
+    if (!todo.length && !doneToday.length) tasks.push({ done: true, html: "LeetCode: you're ahead, nothing required today" });
     cards = todo.map(n => LC.card(LC.byNum[n], "new"));
-    if (!todo.length && !doneToday.length) tasks.push({ done: true, html: "LeetCode: you're ahead, nothing left for today" });
-    const left = JB.leftToday();
-    if (left > 0) {
-      const top = JB.ranked()[0];
-      tasks.push({ html: `Send ${left > 1 ? `${left} job applications <span class="small warn">(you're ${left - 1} behind this week)</span>` : "1 job application"}
-        ${top ? `<div class="small">Best open job: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a></div>` : '<div class="small">Find one and add it on the <a href="jobs.html">Jobs page</a>.</div>'}
-        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button><a class="small" href="#top5">Or pick from the top 5 below</a></div>` });
-    } else tasks.push({ done: true, html: `Job application: done (${JB.thisWeek()} of ${JB.GOAL} this week)` });
+    if (optional) { const p = LC.byNum[optional];
+      tasks.push({ optional: true, html: `Optional LeetCode: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a> <span class="small ${p.diff}">${p.diff}</span>
+        <div class="small">Its card is below too. Doing it early means a free day later.</div>` });
+      cards.push(LC.card(p, "new")); }
+    tasks.push(projectTask());
+    tasks.push(jobTask(JB.leftToday()));
   } else {
     const all = LC.weekendList().map(n => [n, "Redo"]).concat(LC.reviewList().map(n => [n, "Memory check"]));
     all.forEach(([n, kind]) => { const p = LC.byNum[n], done = LC.redoneOn(n, weekS);
       tasks.push({ done, html: `${kind}: <a href="${LC.url(p)}" target="_blank" rel="noopener"><strong>${esc(p.name)}</strong></a>
         ${done ? "" : '<div class="small">Solve it from zero, then click "I finished it" on its card below.</div>'}` }); });
     cards = all.filter(([n]) => !LC.redoneOn(n, weekS)).map(([n, kind]) => LC.card(LC.byNum[n], kind === "Redo" ? "redo" : "review"));
-    if (JB.thisWeek() < JB.GOAL) { const top = JB.ranked()[0];
-      tasks.push({ optional: true, html: `Optional: send a job application (${JB.thisWeek()} of ${JB.GOAL} this week)${top ? `. Best one: <a href="${esc(top.link)}" target="_blank" rel="noopener"><strong>${esc(top.company)}</strong>, ${esc(top.role)}</a>` : ""}
-        <div class="row" style="margin-top:6px"><button type="button" class="mini" data-applied="${top ? top.id : ""}">I applied</button>${top ? '<a class="small" href="#top5">Or pick from the top 5 below</a>' : ""}</div>` }); }
+    const pt = projectTask(); if (!pt.done) pt.optional = true; tasks.push(pt);
+    if (JB.thisWeek() < JB.GOAL) { const jt = jobTask(Math.min(JB.PER_DAY, JB.GOAL - JB.thisWeek())); jt.optional = true; jt.html = "Optional: " + jt.html; tasks.push(jt); }
     if (!all.length) tasks.push({ done: true, html: "Free weekend: no redos. Rest, see you Sunday." });
   }
   const leftN = tasks.filter(t => !t.done && !t.optional).length;
@@ -93,7 +121,7 @@ function render() {
 
   // the rest of this week's problems: work ahead on weekdays, catch up on the weekend
   const W = LC.W;
-  const shown = LC.isWeekend ? [] : LC.todayList().todo;
+  const tl = LC.todayList(), shown = LC.isWeekend ? [] : tl.todo.concat(tl.optional ? [tl.optional] : []);
   const rest = W.list.filter(n => !LC.isDone(n) && !shown.includes(n));
   $("more").innerHTML = rest.length ? `<details class="more"${LC.isWeekend ? " open" : ""}>
     <summary><h3>${LC.isWeekend ? `Not finished this week (${rest.length})` : `Work ahead: the rest of this week (${rest.length})`}</h3></summary>
@@ -101,7 +129,7 @@ function render() {
     <div class="cards">${rest.map(n => LC.card(LC.byNum[n], "new")).join("")}</div></details>` : "";
 
   // top 5 jobs to apply to
-  const top = JB.ranked().slice(0, JB.GOAL);
+  const top = JB.ranked().slice(0, 5);
   $("top5").innerHTML = top.length ? `<h3 style="margin-top:28px">Top 5 jobs to apply to</h3>
     <p class="small">Sorted by learn and grow (counts double), then location. <a href="jobs.html">All open jobs</a></p>
     <ol class="top5">${top.map(t => `<li><div><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
@@ -116,15 +144,17 @@ function render() {
     const dS = iso(addDays(parse(weekS), i)), past = dS < todayS, isToday = dS === todayS;
     const lc = S.attempts.filter(a => a.date === dS && (i <= 4 ? !a.redo : a.redo)).length;
     const jobs = JB.get().apps.filter(a => a.date === dS).length;
+    const pj = PJ.workedOn(dS) ? "✓" : "–";
     const ok = dS >= H.start && dS <= todayS && dayOK(dS);
     const state = ok ? "ok" : isToday ? "now" : past ? (dS < H.start ? "before" : "miss") : "later";
     const label = ok ? "✓ counted" : isToday ? "today" : past ? (dS < H.start ? "before the streak" : "missed") : "";
     return `<li class="${state}"><span class="day">${name}</span>
-      <span>${i <= 4 ? `LeetCode ${lc}` : `Redos ${lc}`}</span>${i <= 4 ? `<span>Jobs ${jobs}</span>` : ""}
+      <span>${i <= 4 ? `LeetCode ${lc}` : `Redos ${lc}`}</span>${i <= 4 ? `<span>Jobs ${jobs}</span><span>Project ${pj}</span>` : ""}
       <span class="st">${label}</span></li>`;
   }).join("");
 }
 JB.onChange(render);
+PJ.onChange(render);
 LC.onRated(render);
 render();
 }
