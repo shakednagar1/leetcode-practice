@@ -6,6 +6,12 @@ const GOAL = 10;                      // two a day, Sunday to Thursday
 const PER_DAY = 2;
 const STATUSES = ["Applied", "Interview", "Rejected", "Offer", "No answer"];
 const ANSWERED = ["Interview", "Rejected", "Offer"];
+const STALE_DAYS = 30;                // "Applied" with no answer for longer than this counts as no answer
+// Where an application ended up: waiting, none (no answer), Rejected, Interview or Offer.
+const stage = a => a.status === "No answer" ? "none"
+  : a.status === "Applied" ? (daysBetween(a.date, todayS) > STALE_DAYS ? "none" : "wait")
+  : a.status;
+const stillOpen = a => ["wait", "Interview", "Offer"].includes(stage(a));
 const SOURCES = ["LinkedIn", "Company site", "A friend", "WhatsApp group", "Job board", "University", "Other"];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -211,8 +217,19 @@ function renderPage() {
     return `<li class="${c >= GOAL ? "hit" : ""}"><span class="day">Week of ${nice(w)}${w === weekS ? " (this week)" : ""}</span><b>${c} / ${GOAL}</b>${c >= GOAL ? " ✓" : ""}</li>`;
   }).join("");
   if (!J.apps.length) { el.innerHTML = '<p class="empty">No applications yet. Click "I applied" after you send one.</p>'; return; }
-  const rows = [...J.apps].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
-  el.innerHTML = `<div class="tablewrap"><table class="jobs">
+  const sorted = [...J.apps].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
+  const rows = sorted.filter(stillOpen), old = sorted.filter(a => !stillOpen(a));
+  const c = { wait: 0, none: 0, Rejected: 0, Interview: 0, Offer: 0 };
+  J.apps.forEach(a => { const s = stage(a); c[s]++; });
+  const funnel = `<p class="funnel"><b>${J.apps.length}</b> applied &middot; <b>${c.wait}</b> waiting &middot; <b>${c.none}</b> no answer &middot; <b>${c.Rejected}</b> rejected &middot; <b>${c.Interview}</b> interview &middot; <b>${c.Offer}</b> offer</p>`;
+  const oldNote = old.length ? `<p class="small">${old.length} older application${old.length === 1 ? " is" : "s are"} hidden (rejected, or no answer for over ${STALE_DAYS} days). They still count in the stats.
+    <button type="button" class="ghost mini" id="jobShowOld">${showOld ? "Hide them" : "Show them"}</button></p>` : "";
+  el.innerHTML = funnel + (rows.length || showOld ? appTable(showOld ? sorted : rows) : '<p class="empty">Nothing open right now. Time to send a new one.</p>') + oldNote;
+}
+let showOld = false;
+document.addEventListener("click", e => { if (e.target.id === "jobShowOld") { showOld = !showOld; renderAll(); } });
+function appTable(rows) {
+  return `<div class="tablewrap"><table class="jobs">
     <thead><tr><th>Date</th><th>Company</th><th>Job</th><th>Resume sent</th><th>Status</th><th>Notes</th><th></th></tr></thead>
     <tbody>${rows.map(a => `<tr>
       <td>${nice(a.date)}<div class="small">${esc(a.source || "")}</div></td>
