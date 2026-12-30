@@ -169,9 +169,13 @@ details.more .card>p{background:none;padding:0;margin:0}
 @media (max-width:640px){.pjlist li{grid-template-columns:1fr}.pjbtns{flex-wrap:wrap}}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff4d4f;margin-left:5px;vertical-align:super}
 .tag.weak{color:var(--med)}
+.tag.pick.chance{color:var(--easy)}.tag.pick.growth{color:var(--blue)}
 .pjlist select,.pjadd .row select{width:auto}
 .pjt{min-height:36px}
 .lowstock{background:var(--card);border:2px solid #ff4d4f;border-radius:12px;padding:12px 16px;font-weight:500}
 .lowstock .dot{margin:0 6px 0 0;vertical-align:middle}
 .jobpick{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .jobpick li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:8px}
+
+.funnel{font-size:15px;color:var(--mute);margin:0 0 14px}
+.funnel b{color:var(--ink);font-size:17px}
