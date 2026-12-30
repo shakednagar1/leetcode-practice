@@ -63,7 +63,7 @@ function jobTask(left) {
   const low = JB.lowStock() ? `<div class="small"><span class="dot" style="margin:0 4px 0 0;vertical-align:middle"></span><a href="jobs.html">Running low on good jobs.</a> Add more, or ask Claude to search.</div>` : "";
   return { html: `Send ${left} job application${left > 1 ? "s" : ""}${behind > 0 ? ` <span class="small warn">(you're ${behind} behind this week)</span>` : ""}
     ${list.length ? `<ul class="jobpick">${list.map(t => `<li><span><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
-      ${JB.isGood(t) ? "" : ' <span class="tag weak">weaker match</span>'}</span>
+      ${JB.pickTag(t)}${JB.isGood(t) ? "" : ' <span class="tag weak">weaker match</span>'}</span>
       <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ul>` : '<div class="small">No open jobs saved. Add some on the <a href="jobs.html">Jobs page</a>.</div>'}
     ${low}` };
 }
@@ -131,10 +131,10 @@ function render() {
   // top 5 jobs to apply to
   const top = JB.ranked().slice(0, 5);
   $("top5").innerHTML = top.length ? `<h3 style="margin-top:28px">Top 5 jobs to apply to</h3>
-    <p class="small">Sorted by learn and grow (counts double), then location. <a href="jobs.html">All open jobs</a></p>
+    <p class="small">Takes turns: a job where you have a good chance (and a good location), then the best job for learning and growing (and location). <a href="jobs.html">All open jobs</a></p>
     <ol class="top5">${top.map(t => `<li><div><a href="${esc(t.link)}" target="_blank" rel="noopener"><strong>${esc(t.company)}</strong>, ${esc(t.role)}</a>
       <div class="small">${esc(t.location || "")}${t.checked === "unknown" ? ' · <span class="warn">couldn\'t check if it\'s open</span>' : ""}</div>
-      <div class="small">Learn ${JB.stars(t.learn)} Location ${JB.stars(t.loc)}</div></div>
+      <div class="small">${JB.pickTag(t)}Learn ${JB.stars(t.learn)} Location ${JB.stars(t.loc)} Chance ${JB.stars(t.chance)}</div></div>
       <button type="button" class="mini" data-applied="${t.id}">I applied</button></li>`).join("")}</ol>`
     : `<h3 style="margin-top:28px">Top 5 jobs to apply to</h3>
     <p class="empty">No jobs saved in this browser yet. Go to the <a href="jobs.html#jobImport">Jobs page</a>, scroll to "Add from a file" and pick my-applications.json from Documents\\projects. Then your top 5 shows up here.</p>`;

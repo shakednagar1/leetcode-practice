@@ -11,7 +11,7 @@ A small web app I built for myself to stay consistent: **2 LeetCode problems a d
 - **Streak with goals.** A progress bar to the next goal (3, 7, 14, 30... days). A day counts only when that day's whole list is done.
 - **Spaced repetition.** After each problem I rate the logic and the syntax (1-5). Problems rated 4-5 come back as weekend redos; hard problems that got easier come back later as a "memory check".
 - **LeetCode stats.** Problems per week, ahead/behind schedule, hardest topics and difficulty levels, logic vs syntax.
-- **Job tracker.** Open jobs ranked by how much I'd learn (weighted double) and by location; a weekly top 5; every application with the resume version I sent, the job text, and its status; answer rate, days to an answer, and which sources get answers.
+- **Job tracker.** Open jobs ranked in turns: one pick weighs my chance of getting in and the location, the next weighs how much I'd learn and the location; a weekly top 5; every application with the resume version I sent, the job text, and its status; answer rate, days to an answer, and which sources get answers.
 
 ![LeetCode progress](screenshots/leetcode.jpg)
 ![Job search stats](screenshots/jobs.jpg)

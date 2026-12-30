@@ -56,12 +56,35 @@ function leftToday() {
   return Math.max(0, needBy(dow) - thisWeek());
 }
 
-// ---------- ranking: learn and grow counts double, then location ----------
-const score = t => (t.learn || 0) * 2 + (t.loc || 0);
+// ---------- ranking: two kinds of pick, taking turns ----------
+// "chance" pick: chance of getting in (counts double) and location, then learn and grow.
+// "growth" pick: learn and grow (counts double) and location, then chance.
+// Every 2 applications, one is a chance pick and one a growth pick. Which comes next depends on how many you sent.
+const growthScore = t => (t.learn || 0) * 2 + (t.loc || 0);
+const chanceScore = t => (t.chance || 0) * 2 + (t.loc || 0);
+const byMode = {
+  chance: (a, b) => chanceScore(b) - chanceScore(a) || (b.learn || 0) - (a.learn || 0),
+  growth: (a, b) => growthScore(b) - growthScore(a) || (b.chance || 0) - (a.chance || 0)
+};
+const PICKS = { chance: "Good chance", growth: "Best job" };
+const nextMode = () => J.apps.length % 2 ? "growth" : "chance";
+// The list takes turns: next pick, then the other kind, and so on. Jobs not checked as open go last.
+// Each job gets t.pick ("chance" or "growth") saying which turn it was chosen for.
 function ranked() {
-  return [...J.todo].sort((a, b) =>
-    (a.checked === "unknown") - (b.checked === "unknown") || score(b) - score(a) || (b.learn || 0) - (a.learn || 0));
+  const known = J.todo.filter(t => t.checked !== "unknown"), unk = J.todo.filter(t => t.checked === "unknown");
+  const lists = { chance: [...known].sort(byMode.chance), growth: [...known].sort(byMode.growth) };
+  const out = [], used = new Set();
+  let mode = nextMode();
+  while (out.length < known.length) {
+    // a chance pick skips jobs with almost nothing to learn (learn 1), unless nothing else is left
+    const t = lists[mode].find(x => !used.has(x.id) && (mode === "growth" || (x.learn || 0) >= 2)) || lists[mode].find(x => !used.has(x.id));
+    used.add(t.id); out.push(Object.assign(t, { pick: mode }));
+    mode = mode === "chance" ? "growth" : "chance";
+  }
+  unk.sort(byMode.growth).forEach(t => { delete t.pick; out.push(t); });
+  return out;
 }
+const pickTag = t => t.pick ? `<span class="tag pick ${t.pick}">${PICKS[t.pick]}</span>` : "";
 // a good match: decent learning AND a decent location. The rest are shown only when the good ones run out.
 const isGood = t => (t.learn || 0) >= 3 && (t.loc || 0) >= 3 && t.checked !== "unknown";
 const goodLeft = () => J.todo.filter(isGood).length;
@@ -133,7 +156,8 @@ $("jobForm").onsubmit = e => {
   J.apps.push({ id: Date.now(), date: todayS, company, role, link: safeUrl($("jLink").value.trim()),
                 source: $("jSource").value, resume: $("jResume").value.trim(), jobText: $("jText").value.trim(),
                 notes: $("jNotes").value.trim(), status: "Applied", statusDate: todayS,
-                location: t ? t.location || "" : "", learn: t ? t.learn || 0 : 0, loc: t ? t.loc || 0 : 0 });
+                location: t ? t.location || "" : "", learn: t ? t.learn || 0 : 0, loc: t ? t.loc || 0 : 0,
+                chance: t ? t.chance || 0 : 0 });
   if (fromTodo) J.todo = J.todo.filter(x => x.id !== fromTodo);
   fromTodo = null;
   save(); renderAll();
@@ -146,17 +170,18 @@ document.addEventListener("click", e => {
 // ---------- jobs page ----------
 function todoRow(t) {
   return `<tr>
-    <td><strong>${esc(t.company)}</strong><div class="small">${esc(t.location || "")}</div></td>
+    <td>${pickTag(t)}<strong>${esc(t.company)}</strong><div class="small">${esc(t.location || "")}</div></td>
     <td>${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.role)}</a>` : esc(t.role)}
       ${t.checked === "unknown" ? '<div class="small warn">Couldn\'t check if it\'s open. Open the link first.</div>' : t.checked ? `<div class="small">Checked open ${nice(t.checked)}</div>` : ""}</td>
     <td>${stars(t.learn)}<div class="small">${esc(t.learnWhy || "")}</div></td>
     <td>${stars(t.loc)}<div class="small">${esc(t.locWhy || "")}</div></td>
+    <td>${stars(t.chance)}<div class="small">${esc(t.chanceWhy || "")}</div></td>
     <td class="small">${esc(t.notes || "")}</td>
     <td><button type="button" class="ghost mini" data-deltodo="${t.id}" aria-label="Remove ${esc(t.company)}">Remove</button></td>
   </tr>`;
 }
 const todoTable = rows => `<div class="tablewrap"><table class="jobs">
-  <thead><tr><th>Company</th><th>Job</th><th>Learn and grow</th><th>Location</th><th>Good to know</th><th></th></tr></thead>
+  <thead><tr><th>Company</th><th>Job</th><th>Learn and grow</th><th>Location</th><th>Chance to get in</th><th>Good to know</th><th></th></tr></thead>
   <tbody>${rows.map(todoRow).join("")}</tbody></table></div>`;
 
 function renderTodo() {
@@ -282,6 +307,7 @@ document.addEventListener("change", async e => {
       const clean = { company: String(t.company), role: String(t.role), link: safeUrl(t.link), location: String(t.location || ""),
                       source: String(t.source || ""), notes: String(t.notes || ""), resume: String(t.resume || ""),
                       learn: clamp(t.learn), loc: clamp(t.loc), learnWhy: String(t.learnWhy || ""), locWhy: String(t.locWhy || ""),
+                      chance: clamp(t.chance), chanceWhy: String(t.chanceWhy || ""),
                       checked: /^\d{4}-\d{2}-\d{2}$|^unknown$/.test(t.checked || "") ? t.checked : "" };
       const old = J.todo.find(x => tkey(x) === tkey(t));
       if (old) { Object.assign(old, clean); updated++; }
@@ -299,7 +325,7 @@ document.addEventListener("change", async e => {
 const listeners = [];
 function renderAll() { renderPage(); markLow(); listeners.forEach(f => f()); }
 window.JOBS = {
-  stars, esc, key: JKEY, GOAL, PER_DAY, needBy, isGood, goodLeft, lowStock, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
+  stars, esc, pickTag, PICKS, nextMode, key: JKEY, GOAL, PER_DAY, needBy, isGood, goodLeft, lowStock, get: () => J, ranked, thisWeek, leftToday, appsBy, weekStartOf,
   onChange: f => listeners.push(f),
   set: d => { J = { apps: Array.isArray(d && d.apps) ? d.apps : [], todo: Array.isArray(d && d.todo) ? d.todo : [] }; save(); }
 };
